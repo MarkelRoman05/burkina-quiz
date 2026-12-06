@@ -14,6 +14,9 @@
     <div class="conn-overlay" role="status">
       <div class="big-emoji"><bq-icon name="plug" /></div>
       <p>Reconectando…</p>
+      <button type="button" class="btn ghost small" (click)="game.leaveRoom()">
+        <bq-icon name="logout" /> Salir de la sala
+      </button>
     </div>
   }
 }

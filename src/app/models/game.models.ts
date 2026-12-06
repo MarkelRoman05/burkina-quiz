@@ -26,7 +26,9 @@ export type IconName =
   | 'check'
   | 'alert'
   | 'info'
-  | 'plug';
+  | 'plug'
+  | 'users'
+  | 'crown';
 
 export interface TeamState {
   id: TeamId;

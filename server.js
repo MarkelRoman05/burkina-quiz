@@ -81,7 +81,13 @@ function parseCookies(header) {
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) result[key] = decodeURIComponent(val);
+    if (key) {
+      try {
+        result[key] = decodeURIComponent(val);
+      } catch {
+        result[key] = val;
+      }
+    }
   }
   return result;
 }
@@ -446,6 +452,9 @@ app.post('/api/admin/topics', adminAuth, (req, res) => {
   };
   delete adminConfig.disabledTopics[cleanKey];
   saveAdminConfig(adminConfig);
+  for (const room of rooms.values()) {
+    if (room.phase === 'lobby') broadcastRoomState(room);
+  }
   res.json({ ok: true, key: cleanKey, topics: getResolvedTopics({ includeDisabled: true }) });
 });
 
@@ -483,6 +492,12 @@ app.put('/api/admin/topics/:key', adminAuth, (req, res) => {
   }
 
   saveAdminConfig(adminConfig);
+  for (const room of rooms.values()) {
+    if (disabled === true) {
+      room.config.topics = room.config.topics.filter((t) => t !== key);
+    }
+    if (room.phase === 'lobby') broadcastRoomState(room);
+  }
   res.json({ ok: true, topics: getResolvedTopics({ includeDisabled: true }) });
 });
 
@@ -595,13 +610,21 @@ function createRoom(hostName) {
 }
 
 function pickBalancedTeam(room) {
-  let countA = 0;
-  let countB = 0;
+  let connA = 0;
+  let connB = 0;
+  let totalA = 0;
+  let totalB = 0;
   for (const p of room.players.values()) {
-    if (p.team === 'A') countA++;
-    else countB++;
+    if (p.team === 'A') {
+      totalA++;
+      if (p.connected) connA++;
+    } else {
+      totalB++;
+      if (p.connected) connB++;
+    }
   }
-  return countA <= countB ? 'A' : 'B';
+  if (connA !== connB) return connA < connB ? 'A' : 'B';
+  return totalA <= totalB ? 'A' : 'B';
 }
 
 function ensureHost(room) {
@@ -696,8 +719,9 @@ function buildStateForPlayer(room, playerId) {
       state.myAnswer = myAns ? myAns.optionIndex : null;
       state.teamVotes = teamVotes;
       state.teammatesAnswered = teammatesAnswered;
-      state.answeredCount = room.game.answers.size;
-      state.connectedCount = players.filter((p) => p.connected).length;
+      const connectedPlayersList = players.filter((p) => p.connected);
+      state.answeredCount = connectedPlayersList.filter((p) => p.answered).length;
+      state.connectedCount = connectedPlayersList.length;
       state.lifelines = {
         fiftyAvailable: myTeamLifelines.fifty,
         doubleAvailable: myTeamLifelines.double,
@@ -869,6 +893,7 @@ function resolveTeamAnswer(room, teamId, question) {
       points: 0,
       speedBonus: 0,
       streakBonus: 0,
+      doubleUsed: Boolean(room.game.roundLifelines?.[teamId]?.doubleActive),
       votes: [0, 0, 0, 0],
       members: []
     };
@@ -1021,10 +1046,48 @@ function buildGameSummary(room) {
 /* Socket.io Handlers                                                  */
 /* ------------------------------------------------------------------ */
 
+function detachSocketFromRoom(socket) {
+  const prevRoom = rooms.get(socket.data.roomCode);
+  const prevPlayerId = socket.data.playerId;
+  if (!prevRoom || !prevPlayerId) return;
+
+  prevRoom.players.delete(prevPlayerId);
+  if (prevRoom.game) {
+    prevRoom.game.answers.delete(prevPlayerId);
+  }
+  socket.leave(prevRoom.code);
+  socket.data.roomCode = null;
+  socket.data.playerId = null;
+
+  if (prevRoom.players.size === 0) {
+    clearQuestionTimer(prevRoom);
+    rooms.delete(prevRoom.code);
+    return;
+  }
+
+  const connectedPlayers = [...prevRoom.players.values()].filter((p) => p.connected);
+  if (connectedPlayers.length === 0) {
+    prevRoom.emptySince = Date.now();
+  } else {
+    ensureHost(prevRoom);
+    if (
+      prevRoom.phase === 'question' &&
+      prevRoom.game &&
+      connectedPlayers.every((p) => prevRoom.game.answers.has(p.id))
+    ) {
+      resolveQuestion(prevRoom);
+    } else {
+      broadcastRoomState(prevRoom);
+    }
+  }
+}
+
 io.on('connection', (socket) => {
   socket.on('room:create', ({ name } = {}, cb = () => {}) => {
     const cleanName = sanitizeName(name);
     if (!cleanName) return cb({ error: 'Escribe un nombre válido (1-20 caracteres).' });
+
+    detachSocketFromRoom(socket);
 
     const { room, hostId } = createRoom(cleanName);
     const host = room.players.get(hostId);
@@ -1051,6 +1114,8 @@ io.on('connection', (socket) => {
       (p) => p.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase() && p.connected
     );
     if (duplicate) return cb({ error: 'Ya hay alguien con ese nombre en la sala.' });
+
+    detachSocketFromRoom(socket);
 
     const playerId = crypto.randomBytes(8).toString('hex');
     const team = pickBalancedTeam(room);
@@ -1095,22 +1160,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:leave', (_payload, cb = () => {}) => {
-    const room = rooms.get(socket.data.roomCode);
-    const playerId = socket.data.playerId;
-    if (room && playerId) {
-      room.players.delete(playerId);
-      socket.leave(room.code);
-      socket.data.roomCode = null;
-      socket.data.playerId = null;
-
-      if (room.players.size === 0) {
-        clearQuestionTimer(room);
-        rooms.delete(room.code);
-      } else {
-        ensureHost(room);
-        broadcastRoomState(room);
-      }
-    }
+    detachSocketFromRoom(socket);
     cb({ ok: true });
   });
 
@@ -1177,6 +1227,31 @@ io.on('connection', (socket) => {
       }
     }
     room.players.delete(targetId);
+    if (room.game) {
+      room.game.answers.delete(targetId);
+    }
+    const connectedPlayers = [...room.players.values()].filter((p) => p.connected);
+    if (
+      room.phase === 'question' &&
+      room.game &&
+      connectedPlayers.length > 0 &&
+      connectedPlayers.every((p) => room.game.answers.has(p.id))
+    ) {
+      resolveQuestion(room);
+    } else {
+      broadcastRoomState(room);
+    }
+    cb({ ok: true });
+  });
+
+  socket.on('host:transferHost', ({ targetId } = {}, cb = () => {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.hostId !== socket.data.playerId) return cb({ error: 'No autorizado.' });
+    if (targetId === room.hostId) return cb({ error: 'Ya eres el anfitrión.' });
+    const target = room.players.get(targetId);
+    if (!target) return cb({ error: 'Jugador no encontrado.' });
+    if (!target.connected) return cb({ error: 'Solo puedes hacer anfitrión a un jugador conectado.' });
+    room.hostId = target.id;
     broadcastRoomState(room);
     cb({ ok: true });
   });
@@ -1249,6 +1324,9 @@ io.on('connection', (socket) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.hostId !== socket.data.playerId) {
       return cb({ error: 'Solo el anfitrión puede empezar la partida.' });
+    }
+    if (room.phase !== 'lobby' && room.phase !== 'finished') {
+      return cb({ error: 'Ya hay una partida en curso.' });
     }
     const result = startGame(room);
     if (result.error) return cb(result);

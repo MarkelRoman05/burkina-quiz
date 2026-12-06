@@ -94,6 +94,15 @@ import { IconName } from '../../models/game.models';
         @case ('plug') {
           <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8h12Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
         }
+        @case ('users') {
+          <circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2.1" />
+          <path d="M2.5 19.5c0-3.3 2.9-5.8 6.5-5.8s6.5 2.5 6.5 5.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
+          <circle cx="16.5" cy="9" r="2.6" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="M16.5 14.3c2.5.3 4.8 2 5 4.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        }
+        @case ('crown') {
+          <path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" />
+        }
         @default {
           <path fill="currentColor" d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5-4.8-4.6 6.6-.9L12 2.5z" />
         }

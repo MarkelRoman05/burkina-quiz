@@ -304,4 +304,88 @@ describe('Burkina Quiz — Backend, Multiplayer & Admin Security', () => {
       p2.disconnect();
     }
   });
+
+  it('resuelve la ronda si el jugador pendiente abandona y permite volver al lobby en mitad de partida', async () => {
+    const [p1, p2, p3] = await Promise.all([connectClient(), connectClient(), connectClient()]);
+    try {
+      const created = await emitAck(p1, 'room:create', { name: 'Sofía' });
+      const code = created.code;
+      await emitAck(p2, 'room:join', { code, name: 'Mateo' });
+      await emitAck(p3, 'room:join', { code, name: 'Lucía' });
+
+      const qPromise = waitForState(p1, (s) => s.phase === 'question');
+      const startRes = await emitAck(p1, 'game:start', {});
+      assert.equal(startRes.ok, true);
+      await qPromise;
+
+      // No se permite reiniciar partida con game:start mientras ya está en curso
+      const dupStart = await emitAck(p1, 'game:start', {});
+      assert.ok(dupStart.error);
+
+      // p1 y p2 responden; falta p3
+      await emitAck(p1, 'game:answer', { optionIndex: 0 });
+      await emitAck(p2, 'game:answer', { optionIndex: 1 });
+
+      // p3 abandona la sala -> debe resolver automáticamente la pregunta a 'reveal'
+      const revPromise = waitForState(p1, (s) => s.phase === 'reveal');
+      const leaveRes = await emitAck(p3, 'room:leave', {});
+      assert.equal(leaveRes.ok, true);
+      const rev = await revPromise;
+      assert.equal(rev.phase, 'reveal');
+      assert.equal(rev.players.length, 2);
+
+      // El host puede volver al lobby en mitad de la partida
+      const lobbyPromise = waitForState(p2, (s) => s.phase === 'lobby');
+      const backRes = await emitAck(p1, 'game:backToLobby', {});
+      assert.equal(backRes.ok, true);
+      const lobbyState = await lobbyPromise;
+      assert.equal(lobbyState.phase, 'lobby');
+    } finally {
+      p1.disconnect();
+      p2.disconnect();
+      p3.disconnect();
+    }
+  });
+
+  it('permite transferir el rol de anfitrión y expulsar jugadores en plena partida', async () => {
+    const [p1, p2, p3] = await Promise.all([connectClient(), connectClient(), connectClient()]);
+    try {
+      const created = await emitAck(p1, 'room:create', { name: 'Raúl' });
+      const code = created.code;
+      const j2 = await emitAck(p2, 'room:join', { code, name: 'Nora' });
+      const j3 = await emitAck(p3, 'room:join', { code, name: 'Hugo' });
+
+      const qPromise = waitForState(p1, (s) => s.phase === 'question');
+      await emitAck(p1, 'game:start', {});
+      await qPromise;
+
+      // Un jugador que no es host no puede transferir host ni expulsar
+      const unauthTransfer = await emitAck(p2, 'host:transferHost', { targetId: j3.playerId });
+      assert.ok(unauthTransfer.error);
+      const unauthKick = await emitAck(p2, 'host:kick', { targetId: j3.playerId });
+      assert.ok(unauthKick.error);
+
+      // El host (p1) cede el rol de anfitrión a p2 en plena partida
+      const hostChangePromise = waitForState(p2, (s) => s.hostId === j2.playerId);
+      const transferRes = await emitAck(p1, 'host:transferHost', { targetId: j2.playerId });
+      assert.equal(transferRes.ok, true);
+      const afterTransfer = await hostChangePromise;
+      assert.equal(afterTransfer.hostId, j2.playerId);
+
+      // El antiguo host (p1) ya no puede expulsar
+      const oldHostKick = await emitAck(p1, 'host:kick', { targetId: j3.playerId });
+      assert.ok(oldHostKick.error);
+
+      // El nuevo host (p2) puede expulsar a p3 en plena partida
+      const kickStatePromise = waitForState(p2, (s) => s.players.length === 2);
+      const kickRes = await emitAck(p2, 'host:kick', { targetId: j3.playerId });
+      assert.equal(kickRes.ok, true);
+      const afterKick = await kickStatePromise;
+      assert.equal(afterKick.players.some((p) => p.id === j3.playerId), false);
+    } finally {
+      p1.disconnect();
+      p2.disconnect();
+      p3.disconnect();
+    }
+  });
 });

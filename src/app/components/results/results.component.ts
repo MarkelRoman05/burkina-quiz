@@ -3,12 +3,13 @@ import { ConfirmService } from '../../services/confirm.service';
 import { GameService } from '../../services/game.service';
 import { SoundService } from '../../services/sound.service';
 import { IconComponent } from '../icon/icon.component';
+import { PlayersModalComponent } from '../players-modal/players-modal.component';
 import { ScoreboardComponent } from '../scoreboard/scoreboard.component';
 
 @Component({
   selector: 'bq-results',
   standalone: true,
-  imports: [IconComponent, ScoreboardComponent],
+  imports: [IconComponent, ScoreboardComponent, PlayersModalComponent],
   templateUrl: './results.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

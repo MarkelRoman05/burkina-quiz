@@ -1,19 +1,22 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { ConfirmService } from '../../services/confirm.service';
 import { GameService } from '../../services/game.service';
 import { SoundService } from '../../services/sound.service';
 import { IconComponent } from '../icon/icon.component';
+import { PlayersModalComponent } from '../players-modal/players-modal.component';
 import { ScoreboardComponent } from '../scoreboard/scoreboard.component';
 
 @Component({
   selector: 'bq-game',
   standalone: true,
-  imports: [IconComponent, ScoreboardComponent],
+  imports: [IconComponent, ScoreboardComponent, PlayersModalComponent],
   templateUrl: './game.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class GameComponent {
   readonly game = inject(GameService);
   readonly sound = inject(SoundService);
+  private readonly confirm = inject(ConfirmService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly letters = ['A', 'B', 'C', 'D'];
@@ -21,15 +24,30 @@ export class GameComponent {
   readonly timerPercent = signal(100);
   readonly urgent = signal(false);
 
+  private readonly activeRoundTimer = computed(() => {
+    const round = this.game.room()?.round;
+    if (!round) return null;
+    return `${round.index}:${round.startedAt}:${round.endsAt}:${round.timePerQuestion}`;
+  });
+
   private rafId: number | null = null;
   private lastTickSecond = -1;
+  private lastRoundKey = '';
 
   constructor() {
     effect(() => {
+      const key = this.activeRoundTimer();
       const round = this.game.room()?.round;
       this.stopLoop();
-      this.lastTickSecond = -1;
-      if (!round) return;
+      if (!key || !round) {
+        this.lastRoundKey = '';
+        this.lastTickSecond = -1;
+        return;
+      }
+      if (key !== this.lastRoundKey) {
+        this.lastRoundKey = key;
+        this.lastTickSecond = -1;
+      }
 
       const totalMs = round.timePerQuestion * 1000;
       const tick = () => {
@@ -62,6 +80,8 @@ export class GameComponent {
 
   @HostListener('window:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (document.querySelector('dialog[open]')) return;
     const tag = (event.target as HTMLElement | null)?.tagName;
     if (tag && ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
     const key = event.key.toUpperCase();
@@ -78,5 +98,29 @@ export class GameComponent {
 
   teamVoteCount(idx: number): number {
     return this.game.room()?.teamVotes?.[idx] ?? 0;
+  }
+
+  difficultyLabel(diff?: string): string {
+    if (diff === 'facil') return 'Fácil';
+    if (diff === 'dificil') return 'Difícil';
+    return 'Media';
+  }
+
+  async backToLobby(): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Volver al lobby',
+      message: 'Se terminará la partida actual para todos y volveréis a la sala de espera.',
+      okText: 'Volver al lobby'
+    });
+    if (ok) this.game.backToLobby();
+  }
+
+  async leave(): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Salir de la sala',
+      message: '¿Seguro que quieres abandonar la partida en curso?',
+      okText: 'Salir'
+    });
+    if (ok) this.game.leaveRoom();
   }
 }

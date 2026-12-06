@@ -1,20 +1,23 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { TeamRevealOutcome } from '../../models/game.models';
+import { ConfirmService } from '../../services/confirm.service';
 import { GameService } from '../../services/game.service';
 import { SoundService } from '../../services/sound.service';
 import { IconComponent } from '../icon/icon.component';
+import { PlayersModalComponent } from '../players-modal/players-modal.component';
 import { ScoreboardComponent } from '../scoreboard/scoreboard.component';
 
 @Component({
   selector: 'bq-reveal',
   standalone: true,
-  imports: [IconComponent, ScoreboardComponent],
+  imports: [IconComponent, ScoreboardComponent, PlayersModalComponent],
   templateUrl: './reveal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RevealComponent {
   readonly game = inject(GameService);
   readonly sound = inject(SoundService);
+  private readonly confirm = inject(ConfirmService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly letters = ['A', 'B', 'C', 'D'];
@@ -53,10 +56,34 @@ export class RevealComponent {
     return outcome.choice === null ? 'Sin respuesta' : `Opción ${this.letters[outcome.choice]}`;
   }
 
+  difficultyLabel(diff?: string): string {
+    if (diff === 'facil') return 'Fácil';
+    if (diff === 'dificil') return 'Difícil';
+    return 'Media';
+  }
+
   bonusText(outcome: TeamRevealOutcome): string {
     const parts: string[] = [];
     if (outcome.speedBonus > 0) parts.push(`+${outcome.speedBonus} vel.`);
     if (outcome.streakBonus > 0) parts.push(`+${outcome.streakBonus} racha`);
     return parts.join(' · ');
+  }
+
+  async backToLobby(): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Volver al lobby',
+      message: 'Se terminará la partida actual para todos y volveréis a la sala de espera.',
+      okText: 'Volver al lobby'
+    });
+    if (ok) this.game.backToLobby();
+  }
+
+  async leave(): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Salir de la sala',
+      message: '¿Seguro que quieres abandonar la partida en curso?',
+      okText: 'Salir'
+    });
+    if (ok) this.game.leaveRoom();
   }
 }

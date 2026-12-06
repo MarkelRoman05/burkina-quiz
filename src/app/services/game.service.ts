@@ -40,6 +40,19 @@ export class GameService {
   private lastRoundIndex = -1;
 
   constructor() {
+    const initialCode = this.extractCodeFromLocation();
+    if (initialCode) {
+      this.pendingJoinCode.set(initialCode);
+    }
+
+    window.addEventListener('hashchange', () => {
+      if (this.room()) return;
+      const code = this.extractCodeFromLocation();
+      if (code) {
+        this.applyPendingCodeFromUrl(code);
+      }
+    });
+
     this.socket = io({ transports: ['websocket', 'polling'] });
 
     this.socket.on('connect', () => {
@@ -85,7 +98,9 @@ export class GameService {
     this.socket.on('room:closed', (payload?: { reason?: string }) => {
       this.clearSession();
       this.room.set(null);
+      this.reconnecting.set(false);
       this.lastPhase = 'home';
+      this.lastRoundIndex = -1;
       this.toast.notify(payload?.reason || 'La sala se ha cerrado.', { tone: 'warning' });
       if (!window.location.hash.startsWith('#/admin')) {
         window.location.hash = '#/';
@@ -109,10 +124,31 @@ export class GameService {
     sessionStorage.removeItem(SESSION_KEY);
   }
 
-  private tryRejoinFromUrlOrSession(): void {
+  private extractCodeFromLocation(): string | null {
     const hash = window.location.hash || '';
-    const match = hash.match(/^#\/room\/([A-Za-z0-9]{4})$/);
-    const urlCode = match ? match[1].toUpperCase() : null;
+    const hashMatch = hash.match(/^#\/room\/([A-Za-z0-9]{4})(?:[/?#]|$)/i);
+    if (hashMatch) return hashMatch[1].toUpperCase();
+
+    const pathMatch = window.location.pathname.match(/\/room\/([A-Za-z0-9]{4})(?:\/|$)/i);
+    if (pathMatch) return pathMatch[1].toUpperCase();
+
+    const params = new URLSearchParams(window.location.search);
+    const paramCode = (params.get('room') || params.get('code') || '').trim().toUpperCase();
+    if (/^[A-Z0-9]{4}$/.test(paramCode)) return paramCode;
+
+    return null;
+  }
+
+  private applyPendingCodeFromUrl(urlCode: string): void {
+    this.pendingJoinCode.set(urlCode);
+    this.toast.notify(`Código ${urlCode} listo. Escribe tu nombre y únete.`, { tone: 'info' });
+    if (!window.location.hash.startsWith('#/admin')) {
+      history.replaceState(null, '', '/#/');
+    }
+  }
+
+  private tryRejoinFromUrlOrSession(): void {
+    const urlCode = this.extractCodeFromLocation();
     const saved = this.loadSession();
 
     if (saved && (!urlCode || saved.code === urlCode)) {
@@ -120,16 +156,12 @@ export class GameService {
         if (res?.error) {
           this.clearSession();
           if (urlCode) {
-            this.pendingJoinCode.set(urlCode);
-            this.toast.notify(`Código ${urlCode} listo. Escribe tu nombre y únete.`, { tone: 'info' });
-            window.location.hash = '#/';
+            this.applyPendingCodeFromUrl(urlCode);
           }
         }
       });
     } else if (urlCode) {
-      this.pendingJoinCode.set(urlCode);
-      this.toast.notify(`Código ${urlCode} listo. Escribe tu nombre y únete.`, { tone: 'info' });
-      window.location.hash = '#/';
+      this.applyPendingCodeFromUrl(urlCode);
     }
   }
 
@@ -180,12 +212,17 @@ export class GameService {
   }
 
   leaveRoom(): void {
-    this.socket.emit('room:leave', {}, () => {
-      this.clearSession();
-      this.room.set(null);
-      this.lastPhase = 'home';
+    this.clearSession();
+    this.room.set(null);
+    this.reconnecting.set(false);
+    this.lastPhase = 'home';
+    this.lastRoundIndex = -1;
+    if (!window.location.hash.startsWith('#/admin')) {
       window.location.hash = '#/';
-    });
+    }
+    if (this.socket.connected) {
+      this.socket.emit('room:leave', {});
+    }
   }
 
   switchTeam(team: TeamId): void {
@@ -204,6 +241,14 @@ export class GameService {
   kickPlayer(targetId: string): void {
     this.socket.emit('host:kick', { targetId }, (res: AckRes) => {
       if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+    });
+  }
+
+  transferHost(targetId: string): void {
+    this.sound.playClick();
+    this.socket.emit('host:transferHost', { targetId }, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+      else this.toast.notify('Rol de anfitrión transferido.', { tone: 'success' });
     });
   }
 

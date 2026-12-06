@@ -16,7 +16,7 @@ import { RoomState } from '../../models/game.models';
           }
         </div>
         <div class="round-badge">
-          {{ r.round ? (r.round.index + 1) + '/' + r.round.total : 'FIN' }}
+          Ronda: {{ r.round ? (r.round.index + 1) + '/' + r.round.total : 'FIN' }}
         </div>
         <div class="score-team score-team--B">
           <span class="score-team-name">{{ r.teams.B.name }}</span>

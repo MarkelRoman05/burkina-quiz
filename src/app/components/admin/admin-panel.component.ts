@@ -63,12 +63,12 @@ interface EditingTopic {
 
               <div class="q-options-grid">
                 <div class="field-group">
-                  <label>Nombre del tema</label>
-                  <input type="text" [(ngModel)]="ed.label" placeholder="Ej. Cine, Historia…" />
+                  <label for="topic-label">Nombre del tema</label>
+                  <input id="topic-label" type="text" [(ngModel)]="ed.label" placeholder="Ej. Cine, Historia…" />
                 </div>
                 <div class="field-group">
-                  <label>Icono</label>
-                  <select [(ngModel)]="ed.icon">
+                  <label for="topic-icon">Icono</label>
+                  <select id="topic-icon" [(ngModel)]="ed.icon">
                     @for (ic of iconOptions; track ic.value) {
                       <option [value]="ic.value">{{ ic.label }}</option>
                     }
@@ -132,12 +132,12 @@ interface EditingTopic {
                         }
                       </div>
                       <div class="q-options-grid">
-                        <select [(ngModel)]="q.correct">
+                        <select [(ngModel)]="q.correct" [attr.aria-label]="'Respuesta correcta de la pregunta ' + (idx + 1)">
                           @for (oi of [0, 1, 2, 3]; track oi) {
                             <option [ngValue]="oi">Correcta: {{ letters[oi] }}</option>
                           }
                         </select>
-                        <select [(ngModel)]="q.difficulty">
+                        <select [(ngModel)]="q.difficulty" [attr.aria-label]="'Dificultad de la pregunta ' + (idx + 1)">
                           <option value="facil">Dificultad: Fácil</option>
                           <option value="media">Dificultad: Media</option>
                           <option value="dificil">Dificultad: Difícil</option>
@@ -203,7 +203,7 @@ interface EditingTopic {
                 @for (r of admin.rooms(); track r.code) {
                   <div class="admin-item">
                     <div class="admin-item-meta">
-                      <div class="admin-item-title">Sala {{ r.code }} · {{ r.phase.toUpperCase() }}</div>
+                      <div class="admin-item-title">Sala {{ r.code }} · {{ phaseLabel(r.phase) }}</div>
                       <div class="admin-item-sub">
                         {{ r.connected }}/{{ r.players }} conectados ({{ r.teamACount }}v{{ r.teamBCount }}) ·
                         Marcador {{ r.scoreA }} - {{ r.scoreB }}
@@ -252,6 +252,16 @@ export class AdminPanelComponent implements OnInit {
     return (icon || 'star') as IconName;
   }
 
+  phaseLabel(phase: string): string {
+    const labels: Record<string, string> = {
+      lobby: 'Sala de espera',
+      question: 'En pregunta',
+      reveal: 'Revelación',
+      finished: 'Finalizada'
+    };
+    return labels[phase] || phase;
+  }
+
   goToGame(): void {
     void this.router.navigate(['/']);
   }
@@ -260,12 +270,14 @@ export class AdminPanelComponent implements OnInit {
     this.activeTab.set(tab);
     this.editing.set(null);
     this.localError.set(null);
+    this.admin.error.set(null);
     if (tab === 'topics') await this.admin.loadTopics();
     else await this.admin.loadRooms();
   }
 
   openNewTopic(): void {
     this.localError.set(null);
+    this.admin.error.set(null);
     this.editing.set({
       isNew: true,
       key: '',
@@ -289,6 +301,7 @@ export class AdminPanelComponent implements OnInit {
 
   openEditTopic(topic: AdminTopic): void {
     this.localError.set(null);
+    this.admin.error.set(null);
     this.editing.set({
       isNew: false,
       key: topic.key,
@@ -304,19 +317,23 @@ export class AdminPanelComponent implements OnInit {
   cancelEdit(): void {
     this.editing.set(null);
     this.localError.set(null);
+    this.admin.error.set(null);
   }
 
   setEditMode(mode: 'individual' | 'json'): void {
     const ed = this.editing();
     if (!ed || ed.mode === mode) return;
     if (mode === 'json') {
-      ed.jsonText = JSON.stringify(ed.questions, null, 2);
-      ed.mode = 'json';
+      this.editing.set({
+        ...ed,
+        jsonText: JSON.stringify(ed.questions, null, 2),
+        mode: 'json'
+      });
     } else {
       try {
         const parsed = JSON.parse(ed.jsonText) as AdminQuestion[];
         if (!Array.isArray(parsed)) throw new Error('Debe ser un array');
-        ed.questions = parsed.map((q, i) => ({
+        const questions = parsed.map((q, i) => ({
           id: q.id || `q-${Date.now()}-${i}`,
           question: q.question || '',
           options: Array.isArray(q.options) && q.options.length === 4 ? [...q.options] : ['', '', '', ''],
@@ -324,7 +341,11 @@ export class AdminPanelComponent implements OnInit {
           difficulty: (['facil', 'media', 'dificil'].includes(q.difficulty) ? q.difficulty : 'media') as Difficulty,
           explanation: q.explanation || ''
         }));
-        ed.mode = 'individual';
+        this.editing.set({
+          ...ed,
+          questions,
+          mode: 'individual'
+        });
       } catch {
         this.toast.notify('Corrige el JSON antes de cambiar de vista.', { tone: 'error' });
       }
@@ -334,20 +355,29 @@ export class AdminPanelComponent implements OnInit {
   addQuestion(): void {
     const ed = this.editing();
     if (!ed) return;
-    ed.questions.push({
-      id: `q-${Date.now()}-${ed.questions.length}`,
-      question: '',
-      options: ['', '', '', ''],
-      correct: 0,
-      difficulty: 'media',
-      explanation: ''
+    this.editing.set({
+      ...ed,
+      questions: [
+        ...ed.questions,
+        {
+          id: `q-${Date.now()}-${ed.questions.length}`,
+          question: '',
+          options: ['', '', '', ''],
+          correct: 0,
+          difficulty: 'media',
+          explanation: ''
+        }
+      ]
     });
   }
 
   removeQuestion(index: number): void {
     const ed = this.editing();
     if (!ed) return;
-    ed.questions.splice(index, 1);
+    this.editing.set({
+      ...ed,
+      questions: ed.questions.filter((_, i) => i !== index)
+    });
   }
 
   async saveTopic(): Promise<void> {

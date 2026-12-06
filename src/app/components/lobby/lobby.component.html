@@ -2,14 +2,19 @@
   <section class="view view--top">
     <div class="game-topbar">
       <span class="eyebrow">Sala de espera</span>
-      <button
-        class="btn ghost small"
-        type="button"
-        (click)="sound.toggleMute()"
-      >
-        <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
-        {{ sound.muted() ? 'Silencio' : 'Sonido' }}
-      </button>
+      <div class="topbar-actions">
+        <button
+          class="btn ghost small"
+          type="button"
+          (click)="sound.toggleMute()"
+        >
+          <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
+          {{ sound.muted() ? 'Silencio' : 'Sonido' }}
+        </button>
+        <button type="button" class="btn ghost small" (click)="leave()">
+          <bq-icon name="logout" /> Salir
+        </button>
+      </div>
     </div>
 
     <div class="card lobby-card">
@@ -57,8 +62,15 @@
                   name="renameDraft"
                   maxlength="24"
                   aria-label="Nuevo nombre del equipo"
+                  (keydown.escape)="renamingTeam.set(null)"
                 />
                 <button type="submit" class="mini-btn">OK</button>
+                <button
+                  type="button"
+                  class="mini-btn danger"
+                  aria-label="Cancelar renombrado"
+                  (click)="renamingTeam.set(null)"
+                >✕</button>
               </form>
             } @else {
               <div class="team-head">
@@ -102,9 +114,16 @@
                         >⇄</button>
                         <button
                           type="button"
+                          class="mini-btn host-promote"
+                          title="Hacer anfitrión"
+                          [disabled]="!p.connected"
+                          (click)="promoteToHost(p)"
+                        ><bq-icon name="crown" /></button>
+                        <button
+                          type="button"
                           class="mini-btn danger"
                           title="Expulsar"
-                          (click)="game.kickPlayer(p.id)"
+                          (click)="kickPlayer(p)"
                         >✕</button>
                       </div>
                     }
@@ -143,8 +162,10 @@
         </div>
 
         <div class="config-row">
-          <span>Preguntas</span>
+          <label for="cfg-questions">Preguntas</label>
           <select
+            id="cfg-questions"
+            name="questionCount"
             [ngModel]="r.config.questionCount"
             (ngModelChange)="setQuestionCount($event)"
             [disabled]="!game.isHost()"
@@ -156,8 +177,10 @@
         </div>
 
         <div class="config-row">
-          <span>Tiempo por pregunta</span>
+          <label for="cfg-time">Tiempo por pregunta</label>
           <select
+            id="cfg-time"
+            name="timePerQuestion"
             [ngModel]="r.config.timePerQuestion"
             (ngModelChange)="setTimePerQuestion($event)"
             [disabled]="!game.isHost()"
@@ -169,8 +192,10 @@
         </div>
 
         <div class="config-row">
-          <span>Dificultad</span>
+          <label for="cfg-difficulty">Dificultad</label>
           <select
+            id="cfg-difficulty"
+            name="difficulty"
             [ngModel]="r.config.difficulty || 'todas'"
             (ngModelChange)="setDifficulty($event)"
             [disabled]="!game.isHost()"
@@ -216,9 +241,5 @@
         </p>
       }
     </div>
-
-    <button type="button" class="btn ghost small" (click)="leave()">
-      <bq-icon name="logout" /> Salir de la sala
-    </button>
   </section>
 }

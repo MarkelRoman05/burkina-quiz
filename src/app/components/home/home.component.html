@@ -35,14 +35,15 @@
         <input
           id="player-name"
           class="name-input"
-          [(ngModel)]="name"
+          [ngModel]="name()"
+          (ngModelChange)="name.set($event)"
           maxlength="20"
           placeholder="Escribe tu nombre..."
           autocomplete="off"
           (keydown.enter)="create()"
         />
-        @if (name) {
-          <button type="button" class="btn-clear" (click)="name = ''" aria-label="Borrar nombre">
+        @if (name()) {
+          <button type="button" class="btn-clear" (click)="name.set('')" aria-label="Borrar nombre">
             <bq-icon name="cross" />
           </button>
         }
@@ -58,8 +59,8 @@
     <div class="join-block">
       <div class="code-head">
         <label for="room-code" class="code-label">Código de sala</label>
-        @if (code) {
-          <button class="code-clear" type="button" (click)="code = ''" aria-label="Limpiar código">
+        @if (code()) {
+          <button class="code-clear" type="button" (click)="code.set('')" aria-label="Limpiar código">
             <bq-icon name="cross" /> Borrar
           </button>
         }
@@ -69,16 +70,17 @@
           @for (i of [0, 1, 2, 3]; track i) {
             <span
               class="code-slot"
-              [class.code-slot--filled]="!!code[i]"
-              [class.code-slot--active]="codeFocused() && i === (code.length < 4 ? code.length : 3)"
-            >{{ code[i] || '' }}</span>
+              [class.code-slot--filled]="!!code()[i]"
+              [class.code-slot--active]="codeFocused() && i === (code().length < 4 ? code().length : 3)"
+            >{{ code()[i] || '' }}</span>
           }
         </div>
         <input
           id="room-code"
           class="code-input"
-          [ngModel]="code"
+          [ngModel]="code()"
           (ngModelChange)="setCode($event)"
+          (paste)="onCodePaste($event)"
           maxlength="4"
           autocomplete="off"
           aria-label="Código de sala"

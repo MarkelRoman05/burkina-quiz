@@ -3,16 +3,27 @@
     <section class="view view--top">
       <div class="game-topbar">
         <span class="eyebrow">Sala {{ r.code }}</span>
-        <button class="btn ghost small" type="button" (click)="sound.toggleMute()">
-          <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
-          {{ sound.muted() ? 'Silencio' : 'Sonido' }}
-        </button>
+        <div class="topbar-actions">
+          <button class="btn ghost small" type="button" (click)="playersModal.open()">
+            <bq-icon name="users" /> {{ r.players.length }}
+          </button>
+          <button class="btn ghost small" type="button" (click)="sound.toggleMute()">
+            <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
+            {{ sound.muted() ? 'Silencio' : 'Sonido' }}
+          </button>
+          <button class="btn ghost small" type="button" (click)="leave()">
+            <bq-icon name="logout" /> Salir
+          </button>
+        </div>
       </div>
 
       <bq-scoreboard [room]="r" />
 
       <div class="card">
-        <span class="topic-pill">{{ r.round.topicLabel }}</span>
+        <div class="question-meta">
+          <span class="topic-pill">{{ r.round.topicLabel }}</span>
+          <span class="diff-pill">Dificultad: {{ difficultyLabel(r.round.difficulty) }}</span>
+        </div>
         <p class="question-text">{{ r.round.question }}</p>
 
         <div class="options-list">
@@ -44,7 +55,12 @@
         </div>
 
         @if (rev.explanation) {
-          <div class="explanation-box">{{ rev.explanation }}</div>
+          <div class="explanation-box">
+            <span class="explanation-icon" aria-hidden="true">
+              <bq-icon name="info" />
+            </span>
+            <p class="explanation-text">{{ rev.explanation }}</p>
+          </div>
         }
 
         <div class="reveal-teams">
@@ -92,6 +108,16 @@
           </p>
         }
       </div>
+
+      @if (game.isHost()) {
+        <div class="match-footer-actions">
+          <button type="button" class="btn ghost small" (click)="backToLobby()">
+            Volver al lobby
+          </button>
+        </div>
+      }
+
+      <bq-players-modal #playersModal />
     </section>
   }
 }

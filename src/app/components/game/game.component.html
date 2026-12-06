@@ -3,10 +3,18 @@
     <section class="view view--top">
       <div class="game-topbar">
         <span class="eyebrow">Sala {{ r.code }}</span>
-        <button class="btn ghost small" type="button" (click)="sound.toggleMute()">
-          <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
-          {{ sound.muted() ? 'Silencio' : 'Sonido' }}
-        </button>
+        <div class="topbar-actions">
+          <button class="btn ghost small" type="button" (click)="playersModal.open()">
+            <bq-icon name="users" /> {{ r.players.length }}
+          </button>
+          <button class="btn ghost small" type="button" (click)="sound.toggleMute()">
+            <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
+            {{ sound.muted() ? 'Silencio' : 'Sonido' }}
+          </button>
+          <button class="btn ghost small" type="button" (click)="leave()">
+            <bq-icon name="logout" /> Salir
+          </button>
+        </div>
       </div>
 
       <bq-scoreboard [room]="r" />
@@ -14,8 +22,8 @@
       <div class="card">
         <div class="timer-wrap">
           <div class="timer-meta">
-            <span>{{ r.answeredCount ?? 0 }}/{{ r.connectedCount ?? 0 }} han respondido</span>
-            <span [class.urgent-text]="urgent()">{{ secondsLeft() }}s</span>
+            <span class="timer-answered">{{ r.answeredCount ?? 0 }}/{{ r.connectedCount ?? 0 }} han respondido</span>
+            <span class="timer-countdown" [class.urgent]="urgent()" aria-live="off">{{ secondsLeft() }}s</span>
           </div>
           <div class="timer-track">
             <div
@@ -28,7 +36,7 @@
 
         <div class="question-meta">
           <span class="topic-pill">{{ round.topicLabel }}</span>
-          <span class="diff-pill">{{ round.difficulty || 'media' }}</span>
+          <span class="diff-pill">Dificultad: {{ difficultyLabel(round.difficulty) }}</span>
         </div>
 
         <p class="question-text">{{ round.question }}</p>
@@ -106,6 +114,16 @@
           </button>
         }
       </div>
+
+      @if (game.isHost()) {
+        <div class="match-footer-actions">
+          <button type="button" class="btn ghost small" (click)="backToLobby()">
+            Volver al lobby
+          </button>
+        </div>
+      }
+
+      <bq-players-modal #playersModal />
     </section>
   }
 }

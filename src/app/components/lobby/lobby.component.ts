@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DifficultyFilter, IconName, TeamId } from '../../models/game.models';
+import { DifficultyFilter, IconName, PlayerState, TeamId } from '../../models/game.models';
 import { ConfirmService } from '../../services/confirm.service';
 import { GameService } from '../../services/game.service';
 import { SoundService } from '../../services/sound.service';
@@ -89,10 +89,9 @@ export class LobbyComponent {
   async copyCode(): Promise<void> {
     const code = this.game.room()?.code;
     if (!code) return;
-    const url = `${window.location.origin}/#/room/${code}`;
     try {
-      await navigator.clipboard.writeText(url);
-      this.toast.notify(`Enlace de sala ${code} copiado.`, { tone: 'success' });
+      await navigator.clipboard.writeText(code);
+      this.toast.notify(`Código ${code} copiado.`, { tone: 'success' });
     } catch {
       this.toast.notify(`Código de sala: ${code}`, { tone: 'info' });
     }
@@ -115,6 +114,24 @@ export class LobbyComponent {
       }
     }
     await this.copyCode();
+  }
+
+  async promoteToHost(player: PlayerState): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Ceder rol de anfitrión',
+      message: `¿Quieres hacer anfitrión a ${player.name}? Pasarás a ser un jugador normal.`,
+      okText: 'Hacer anfitrión'
+    });
+    if (ok) this.game.transferHost(player.id);
+  }
+
+  async kickPlayer(player: PlayerState): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Expulsar jugador',
+      message: `¿Seguro que quieres expulsar a ${player.name} de la sala?`,
+      okText: 'Expulsar'
+    });
+    if (ok) this.game.kickPlayer(player.id);
   }
 
   async leave(): Promise<void> {

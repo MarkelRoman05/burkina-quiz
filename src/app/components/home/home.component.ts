@@ -16,8 +16,8 @@ export class HomeComponent {
   readonly game = inject(GameService);
   readonly sound = inject(SoundService);
 
-  name = this.game.name();
-  code = this.game.pendingJoinCode();
+  readonly name = signal(this.game.name());
+  readonly code = signal(this.game.pendingJoinCode());
   readonly codeFocused = signal(false);
 
   private readonly helpDlg = viewChild<ElementRef<HTMLDialogElement>>('helpDlg');
@@ -26,8 +26,8 @@ export class HomeComponent {
   constructor() {
     effect(() => {
       const pending = this.game.pendingJoinCode();
-      if (pending && !this.code) {
-        this.code = pending;
+      if (pending) {
+        this.code.set(pending);
       }
     });
   }
@@ -64,17 +64,33 @@ export class HomeComponent {
   }
 
   setCode(value: string): void {
-    this.code = value
+    const extracted = this.extractCodeFromText(value);
+    this.code.set(extracted);
+  }
+
+  onCodePaste(event: ClipboardEvent): void {
+    const pasted = event.clipboardData?.getData('text') || '';
+    if (!pasted) return;
+    event.preventDefault();
+    this.code.set(this.extractCodeFromText(pasted));
+  }
+
+  private extractCodeFromText(raw: string): string {
+    const linkMatch = raw.match(/(?:#\/room\/|\/room\/|[?&](?:room|code)=)([A-Za-z0-9]{4})(?:[/?#&]|$)/i);
+    if (linkMatch) {
+      return linkMatch[1].toUpperCase();
+    }
+    return raw
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, '')
       .slice(0, 4);
   }
 
   create(): void {
-    this.game.createRoom(this.name);
+    this.game.createRoom(this.name());
   }
 
   join(): void {
-    this.game.joinRoom(this.code, this.name);
+    this.game.joinRoom(this.code(), this.name());
   }
 }
