@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { io, Socket } from 'socket.io-client';
-import { DifficultyFilter, GamePhase, RoomConfig, RoomState, TeamId } from '../models/game.models';
+import { DifficultyFilter, GamePhase, RoomConfig, RoomState, TeamId, ToastTone } from '../models/game.models';
 import { SoundService } from './sound.service';
 import { ToastService } from './toast.service';
 
@@ -93,6 +93,11 @@ export class GameService {
       if (!window.location.hash.startsWith('#/admin') && window.location.hash !== targetHash) {
         history.replaceState(null, '', targetHash);
       }
+    });
+
+    this.socket.on('room:notice', (payload?: { text?: string; lead?: string; tone?: ToastTone }) => {
+      if (!payload?.text) return;
+      this.toast.notify(payload.text, { lead: payload.lead, tone: payload.tone ?? 'info' });
     });
 
     this.socket.on('room:closed', (payload?: { reason?: string }) => {
@@ -248,7 +253,6 @@ export class GameService {
     this.sound.playClick();
     this.socket.emit('host:transferHost', { targetId }, (res: AckRes) => {
       if (res?.error) this.toast.notify(res.error, { tone: 'error' });
-      else this.toast.notify('Rol de anfitrión transferido.', { tone: 'success' });
     });
   }
 

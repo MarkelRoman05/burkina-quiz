@@ -1046,11 +1046,25 @@ function buildGameSummary(room) {
 /* Socket.io Handlers                                                  */
 /* ------------------------------------------------------------------ */
 
+function emitRoomNotice(room, notice, { excludeSocketId = null, onlyTeam = null } = {}) {
+  for (const player of room.players.values()) {
+    if (!player.connected || !player.socketId) continue;
+    if (excludeSocketId && player.socketId === excludeSocketId) continue;
+    if (onlyTeam && player.team !== onlyTeam) continue;
+    const s = io.sockets.sockets.get(player.socketId);
+    if (s) {
+      s.emit('room:notice', notice);
+    }
+  }
+}
+
 function detachSocketFromRoom(socket) {
   const prevRoom = rooms.get(socket.data.roomCode);
   const prevPlayerId = socket.data.playerId;
   if (!prevRoom || !prevPlayerId) return;
 
+  const leavingPlayer = prevRoom.players.get(prevPlayerId);
+  const prevHostId = prevRoom.hostId;
   prevRoom.players.delete(prevPlayerId);
   if (prevRoom.game) {
     prevRoom.game.answers.delete(prevPlayerId);
@@ -1070,6 +1084,15 @@ function detachSocketFromRoom(socket) {
     prevRoom.emptySince = Date.now();
   } else {
     ensureHost(prevRoom);
+    if (leavingPlayer) {
+      emitRoomNotice(prevRoom, { lead: leavingPlayer.name, text: 'ha salido de la sala.', tone: 'warning' });
+    }
+    if (prevRoom.hostId !== prevHostId) {
+      const nextHost = prevRoom.players.get(prevRoom.hostId);
+      if (nextHost) {
+        emitRoomNotice(prevRoom, { lead: nextHost.name, text: 'es ahora el anfitrión.', tone: 'info' });
+      }
+    }
     if (
       prevRoom.phase === 'question' &&
       prevRoom.game &&
@@ -1138,6 +1161,11 @@ io.on('connection', (socket) => {
 
     cb({ ok: true, code: room.code, playerId });
     broadcastRoomState(room);
+    emitRoomNotice(
+      room,
+      { lead: cleanName, text: 'se ha unido a la sala.', tone: 'success' },
+      { excludeSocketId: socket.id }
+    );
   });
 
   socket.on('room:rejoin', ({ code, playerId } = {}, cb = () => {}) => {
@@ -1147,6 +1175,7 @@ io.on('connection', (socket) => {
     const player = room.players.get(playerId);
     if (!player) return cb({ error: 'Jugador no encontrado' });
 
+    const wasConnected = player.connected;
     player.connected = true;
     player.socketId = socket.id;
     room.emptySince = null;
@@ -1157,6 +1186,13 @@ io.on('connection', (socket) => {
 
     cb({ ok: true, code: room.code, playerId });
     broadcastRoomState(room);
+    if (!wasConnected) {
+      emitRoomNotice(
+        room,
+        { lead: player.name, text: 'se ha reconectado.', tone: 'info' },
+        { excludeSocketId: socket.id }
+      );
+    }
   });
 
   socket.on('room:leave', (_payload, cb = () => {}) => {
@@ -1196,6 +1232,11 @@ io.on('connection', (socket) => {
       p.team = idx % 2 === 0 ? 'A' : 'B';
     });
     broadcastRoomState(room);
+    emitRoomNotice(
+      room,
+      { text: 'El anfitrión ha repartido los equipos al azar.', tone: 'info' },
+      { excludeSocketId: socket.id }
+    );
     cb({ ok: true });
   });
 
@@ -1230,6 +1271,7 @@ io.on('connection', (socket) => {
     if (room.game) {
       room.game.answers.delete(targetId);
     }
+    emitRoomNotice(room, { lead: target.name, text: 'ha sido expulsado de la sala.', tone: 'warning' });
     const connectedPlayers = [...room.players.values()].filter((p) => p.connected);
     if (
       room.phase === 'question' &&
@@ -1253,6 +1295,7 @@ io.on('connection', (socket) => {
     if (!target.connected) return cb({ error: 'Solo puedes hacer anfitrión a un jugador conectado.' });
     room.hostId = target.id;
     broadcastRoomState(room);
+    emitRoomNotice(room, { lead: target.name, text: 'es ahora el anfitrión.', tone: 'info' });
     cb({ ok: true });
   });
 
@@ -1317,6 +1360,15 @@ io.on('connection', (socket) => {
     }
 
     broadcastRoomState(room);
+    emitRoomNotice(
+      room,
+      {
+        lead: player.name,
+        text: type === 'fifty' ? 'activó el comodín 50/50.' : 'activó el comodín x2 Puntos.',
+        tone: 'success'
+      },
+      { excludeSocketId: socket.id, onlyTeam: player.team }
+    );
     cb({ ok: true });
   });
 
@@ -1386,6 +1438,11 @@ io.on('connection', (socket) => {
     room.phase = 'lobby';
     room.game = null;
     broadcastRoomState(room);
+    emitRoomNotice(
+      room,
+      { text: 'El anfitrión ha vuelto a la sala de espera.', tone: 'info' },
+      { excludeSocketId: socket.id }
+    );
     cb({ ok: true });
   });
 
@@ -1397,6 +1454,7 @@ io.on('connection', (socket) => {
     if (!player) return;
     if (player.socketId !== socket.id) return;
 
+    const prevHostId = room.hostId;
     player.connected = false;
     player.socketId = null;
     const connectedPlayers = [...room.players.values()].filter((p) => p.connected);
@@ -1404,6 +1462,13 @@ io.on('connection', (socket) => {
       room.emptySince = Date.now();
     } else {
       ensureHost(room);
+      emitRoomNotice(room, { lead: player.name, text: 'se ha desconectado.', tone: 'warning' });
+      if (room.hostId !== prevHostId) {
+        const nextHost = room.players.get(room.hostId);
+        if (nextHost) {
+          emitRoomNotice(room, { lead: nextHost.name, text: 'es ahora el anfitrión.', tone: 'info' });
+        }
+      }
       if (room.phase === 'question' && room.game && connectedPlayers.every((p) => room.game.answers.has(p.id))) {
         resolveQuestion(room);
       } else {

@@ -388,4 +388,46 @@ describe('Burkina Quiz — Backend, Multiplayer & Admin Security', () => {
       p3.disconnect();
     }
   });
+
+  it('emite notificaciones room:notice cuando alguien entra, se desconecta, reconecta o sale', async () => {
+    const p1 = await connectClient();
+    const p2 = await connectClient();
+    let p2Reconnected = null;
+    try {
+      const notices = [];
+      p1.on('room:notice', (n) => notices.push(n));
+
+      const created = await emitAck(p1, 'room:create', { name: 'Clara' });
+      const code = created.code;
+
+      const joinNotice = new Promise((resolve) => p1.once('room:notice', resolve));
+      const j2 = await emitAck(p2, 'room:join', { code, name: 'Iker' });
+      const nJoin = await joinNotice;
+      assert.equal(nJoin.lead, 'Iker');
+      assert.match(nJoin.text, /unido/);
+
+      const discNotice = new Promise((resolve) => p1.once('room:notice', resolve));
+      p2.disconnect();
+      const nDisc = await discNotice;
+      assert.equal(nDisc.lead, 'Iker');
+      assert.match(nDisc.text, /desconectado/);
+
+      p2Reconnected = await connectClient();
+      const reconNotice = new Promise((resolve) => p1.once('room:notice', resolve));
+      await emitAck(p2Reconnected, 'room:rejoin', { code, playerId: j2.playerId });
+      const nRecon = await reconNotice;
+      assert.equal(nRecon.lead, 'Iker');
+      assert.match(nRecon.text, /reconectado/);
+
+      const leaveNotice = new Promise((resolve) => p1.once('room:notice', resolve));
+      await emitAck(p2Reconnected, 'room:leave', {});
+      const nLeave = await leaveNotice;
+      assert.equal(nLeave.lead, 'Iker');
+      assert.match(nLeave.text, /salido/);
+    } finally {
+      p1.disconnect();
+      p2.disconnect();
+      if (p2Reconnected) p2Reconnected.disconnect();
+    }
+  });
 });

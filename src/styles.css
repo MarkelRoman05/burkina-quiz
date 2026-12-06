@@ -92,24 +92,24 @@ bq-icon {
 
 /* ───────── Estructura ───────── */
 .shell {
-  width: min(100% - 28px, 510px);
+  width: min(100% - 24px, 490px);
   min-height: 100dvh;
   margin: auto;
-  padding: 18px 0 calc(28px + env(safe-area-inset-bottom));
+  padding: 12px 0 calc(20px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 14px;
+  gap: 10px;
 }
 
 .shell.shell--wide {
-  width: min(100% - 28px, 760px);
+  width: min(100% - 24px, 740px);
 }
 
 .view {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   margin: auto 0;
 }
 
@@ -247,21 +247,21 @@ label,
 
 .hero {
   position: relative;
-  margin: 1vh 0 12px;
-  padding-right: 54px;
+  margin: 0 0 6px;
+  padding-right: 50px;
 }
 
 .hero h1 {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
 }
 
 .h1-small {
-  font-size: 24px;
+  font-size: 20px;
   line-height: 1;
-  padding: 5px 12px 3px;
+  padding: 4px 10px 3px;
   background: var(--lemon);
   color: var(--deep);
   border-radius: 8px 8px 8px 2px;
@@ -271,24 +271,24 @@ label,
 }
 
 .h1-big {
-  font-size: clamp(58px, 19vw, 88px);
+  font-size: clamp(48px, 16vw, 76px);
   line-height: 0.96;
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 2px;
   color: var(--ink);
-  padding-top: 4px;
+  padding-top: 2px;
 }
 
 .logo {
   position: absolute;
   right: 0;
   top: 0;
-  width: 50px;
-  height: 50px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
-  font-size: 26px;
+  font-size: 22px;
   color: var(--deep);
   background: var(--tomato);
   border-radius: 50%;
@@ -300,11 +300,11 @@ label,
 .card {
   background: var(--panel);
   border-radius: var(--r-slab);
-  padding: 20px;
-  box-shadow: 0 6px 0 var(--deep);
+  padding: 15px 16px;
+  box-shadow: 0 5px 0 var(--deep);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .field-group {
@@ -427,8 +427,8 @@ textarea::placeholder {
 }
 
 .name-input {
-  padding: 15px 44px 15px 44px;
-  font-size: 17px;
+  padding: 12px 40px 12px 40px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -465,8 +465,8 @@ textarea::placeholder {
 .join-block {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: 8px;
+  padding: 12px;
   border-radius: var(--r-inner);
   background: var(--panel-2);
 }
@@ -476,7 +476,7 @@ textarea::placeholder {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 26px;
+  min-height: 24px;
 }
 
 .code-field {
@@ -490,15 +490,15 @@ textarea::placeholder {
 }
 
 .code-slot {
-  height: 56px;
+  height: 48px;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   border: 2px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--deep);
-  font: 800 30px/1 var(--display);
+  font: 800 26px/1 var(--display);
   color: var(--ink);
   text-transform: uppercase;
 }
@@ -528,16 +528,16 @@ textarea::placeholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   border: 0;
   border-radius: 99px;
-  min-height: 48px;
-  padding: 11px 20px;
+  min-height: 42px;
+  padding: 9px 16px;
   color: var(--ink);
   background: var(--panel-2);
-  box-shadow: 0 4px 0 var(--deep);
+  box-shadow: 0 3px 0 var(--deep);
   font-weight: 700;
-  font-size: 16px;
+  font-size: 15px;
   transition: transform 0.08s, box-shadow 0.08s;
 }
 
@@ -583,14 +583,14 @@ textarea::placeholder {
 }
 
 .btn.big {
-  min-height: 56px;
-  font-size: 18px;
+  min-height: 48px;
+  font-size: 16px;
 }
 
 .btn.small {
-  min-height: 36px;
-  padding: 6px 14px;
-  font-size: 13px;
+  min-height: 32px;
+  padding: 5px 11px;
+  font-size: 12.5px;
 }
 
 .btn.full-width {
@@ -639,8 +639,8 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 10px 14px;
   border-radius: var(--r-inner);
   background: var(--deep);
 }
@@ -648,13 +648,13 @@ textarea::placeholder {
 .code-meta {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .code-value {
   color: var(--lemon);
-  font: 900 38px/1 var(--display);
-  letter-spacing: 6px;
+  font: 900 32px/1 var(--display);
+  letter-spacing: 5px;
 }
 
 .code-actions {
@@ -677,10 +677,10 @@ textarea::placeholder {
 .team-slab {
   background: var(--panel-2);
   border-radius: var(--r-inner);
-  padding: 12px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   border: 2px solid transparent;
 }
 
@@ -701,7 +701,7 @@ textarea::placeholder {
 
 .team-name {
   font-family: var(--display);
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 800;
   line-height: 1;
   overflow-wrap: anywhere;
@@ -727,8 +727,8 @@ textarea::placeholder {
 .team-players {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-height: 44px;
+  gap: 5px;
+  min-height: 36px;
 }
 
 .player-chip {
@@ -736,10 +736,10 @@ textarea::placeholder {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 7px 11px;
-  border-radius: 12px;
+  padding: 5px 9px;
+  border-radius: 10px;
   background: var(--panel);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -833,28 +833,28 @@ textarea::placeholder {
 .lobby-section {
   background: var(--panel-2);
   border-radius: var(--r-inner);
-  padding: 14px;
+  padding: 11px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .topic-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .topic-chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 14px;
+  gap: 6px;
+  padding: 6px 11px;
   border-radius: 99px;
   border: 2px solid var(--line);
   background: var(--deep);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   transition: all 0.12s;
 }
@@ -879,24 +879,24 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 15px;
+  gap: 10px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .config-row label {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ink);
 }
 
 .config-row select {
   width: auto;
-  min-width: 156px;
+  min-width: 142px;
   max-width: 100%;
   flex: none;
-  padding: 8px 36px 8px 12px;
-  font-size: 14px;
+  padding: 6px 32px 6px 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -914,8 +914,8 @@ textarea::placeholder {
   gap: 8px;
   background: var(--panel);
   border-radius: var(--r-inner);
-  padding: 12px 14px;
-  box-shadow: 0 5px 0 var(--deep);
+  padding: 8px 12px;
+  box-shadow: 0 4px 0 var(--deep);
 }
 
 .score-team {
@@ -950,7 +950,7 @@ textarea::placeholder {
 
 .score-pts {
   font-family: var(--display);
-  font-size: 36px;
+  font-size: 30px;
   font-weight: 900;
   line-height: 1;
 }
@@ -964,11 +964,11 @@ textarea::placeholder {
 .round-badge {
   background: var(--deep);
   border: 2px solid var(--line);
-  border-radius: 14px;
-  padding: 6px 12px;
+  border-radius: 12px;
+  padding: 4px 10px;
   text-align: center;
   font-family: var(--display);
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
   letter-spacing: 1px;
 }
@@ -977,7 +977,7 @@ textarea::placeholder {
 .timer-wrap {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .timer-meta {
@@ -988,7 +988,7 @@ textarea::placeholder {
 }
 
 .timer-answered {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -997,14 +997,14 @@ textarea::placeholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 70px;
-  padding: 4px 14px;
-  border-radius: 12px;
+  min-width: 60px;
+  padding: 3px 12px;
+  border-radius: 10px;
   background: var(--deep);
   border: 2px solid rgba(255, 225, 77, 0.55);
   color: var(--lemon);
   font-family: var(--display);
-  font-size: 32px;
+  font-size: 26px;
   font-weight: 900;
   line-height: 1;
   letter-spacing: 1px;
@@ -1029,7 +1029,7 @@ textarea::placeholder {
 }
 
 .timer-track {
-  height: 14px;
+  height: 11px;
   background: var(--deep);
   border: 1px solid var(--line);
   border-radius: 99px;
@@ -1079,31 +1079,31 @@ textarea::placeholder {
 
 .question-text {
   font-family: var(--text);
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1.35;
-  margin: 4px 0 2px;
+  line-height: 1.3;
+  margin: 2px 0;
 }
 
 .options-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .option-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   text-align: left;
-  padding: 14px 16px;
-  border-radius: 16px;
+  padding: 11px 13px;
+  border-radius: 14px;
   border: 2px solid var(--line);
   background: var(--deep);
   color: var(--ink);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   transition: transform 0.08s, border-color 0.12s, background 0.12s;
 }
@@ -1143,15 +1143,15 @@ textarea::placeholder {
 }
 
 .option-letter {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
   background: var(--panel-2);
   color: var(--lemon);
   display: grid;
   place-items: center;
   font-family: var(--display);
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 800;
   flex: none;
 }
@@ -1180,52 +1180,52 @@ textarea::placeholder {
 .explanation-box {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
   background: linear-gradient(135deg, rgba(78, 230, 160, 0.1), rgba(26, 34, 102, 0.55));
   border: 1.5px solid rgba(78, 230, 160, 0.35);
-  border-radius: 16px;
-  padding: 13px 15px;
+  border-radius: 14px;
+  padding: 10px 12px;
 }
 
 .explanation-icon {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: rgba(78, 230, 160, 0.16);
   color: var(--green);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .explanation-text {
   margin: 0;
-  padding-top: 3px;
-  font-size: 14px;
-  line-height: 1.5;
+  padding-top: 2px;
+  font-size: 13px;
+  line-height: 1.45;
   color: var(--ink);
 }
 
 .reveal-teams {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
 }
 
 .reveal-team-card {
   background: var(--panel-2);
-  border-radius: 16px;
-  padding: 12px;
+  border-radius: 14px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .reveal-delta {
   font-family: var(--display);
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 900;
   line-height: 1;
 }
@@ -1240,18 +1240,18 @@ textarea::placeholder {
 
 .podium-banner {
   text-align: center;
-  padding: 18px;
+  padding: 14px;
   border-radius: var(--r-inner);
   background: var(--panel-2);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .podium-title {
   font-family: var(--display);
-  font-size: 46px;
+  font-size: 36px;
   font-weight: 900;
   line-height: 0.95;
   text-transform: uppercase;
@@ -1261,18 +1261,18 @@ textarea::placeholder {
 .ranking-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .ranking-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
   background: var(--deep);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1526,7 +1526,7 @@ textarea::placeholder {
 .lifelines-bar {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
 }
 
 .lifeline-btn {
@@ -1534,13 +1534,13 @@ textarea::placeholder {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: 14px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 12px;
   border: 2px solid var(--line);
   background: var(--deep);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   transition: transform 0.08s, border-color 0.12s, background 0.12s;
 }
@@ -1892,16 +1892,16 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
-  padding: 12px 14px;
-  border-radius: 14px;
+  padding: 9px 12px;
+  border-radius: 12px;
   background: var(--panel-2);
   border: 1.5px solid var(--line);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .info-banner bq-icon {
