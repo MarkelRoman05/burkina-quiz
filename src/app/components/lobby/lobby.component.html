@@ -209,13 +209,41 @@
 
         <label class="config-row">
           <span>Avance automático en cada pregunta (6s)</span>
-          <input
-            type="checkbox"
-            class="toggle-checkbox"
-            [ngModel]="r.config.autoAdvance"
-            (ngModelChange)="setAutoAdvance($event)"
-            [disabled]="!game.isHost()"
-          />
+          <span class="switch">
+            <input
+              type="checkbox"
+              [ngModel]="r.config.autoAdvance"
+              (ngModelChange)="setAutoAdvance($event)"
+              [disabled]="!game.isHost()"
+            />
+            <i aria-hidden="true"></i>
+          </span>
+        </label>
+
+        <label class="config-row">
+          <span class="config-label-icon"><bq-icon name="half" /> Comodín 50/50</span>
+          <span class="switch">
+            <input
+              type="checkbox"
+              [ngModel]="r.config.lifelineFifty !== false"
+              (ngModelChange)="setLifelineFifty($event)"
+              [disabled]="!game.isHost()"
+            />
+            <i aria-hidden="true"></i>
+          </span>
+        </label>
+
+        <label class="config-row">
+          <span class="config-label-icon"><bq-icon name="bolt" /> Comodín x2 puntos</span>
+          <span class="switch">
+            <input
+              type="checkbox"
+              [ngModel]="r.config.lifelineDouble !== false"
+              (ngModelChange)="setLifelineDouble($event)"
+              [disabled]="!game.isHost()"
+            />
+            <i aria-hidden="true"></i>
+          </span>
         </label>
       </div>
 

@@ -33,7 +33,8 @@ export type IconName =
   | 'music'
   | 'flask'
   | 'book'
-  | 'gamepad';
+  | 'gamepad'
+  | 'half';
 
 export interface TeamState {
   id: TeamId;
@@ -68,6 +69,8 @@ export interface RoomConfig {
   timePerQuestion: number;
   difficulty: DifficultyFilter;
   autoAdvance: boolean;
+  lifelineFifty: boolean;
+  lifelineDouble: boolean;
 }
 
 export interface RoundState {

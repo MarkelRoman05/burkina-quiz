@@ -126,6 +126,10 @@ import { IconName } from '../../models/game.models';
           <circle cx="15.5" cy="11.2" r="1" fill="currentColor" />
           <circle cx="17.8" cy="13.2" r="1" fill="currentColor" />
         }
+        @case ('half') {
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.1" />
+          <path d="M12 3a9 9 0 0 0 0 18V3Z" fill="currentColor" />
+        }
         @default {
           <path fill="currentColor" d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5-4.8-4.6 6.6-.9L12 2.5z" />
         }

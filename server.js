@@ -584,7 +584,9 @@ function createRoom(hostName) {
       questionCount: 10,
       timePerQuestion: 20,
       difficulty: 'todas',
-      autoAdvance: false
+      autoAdvance: false,
+      lifelineFifty: true,
+      lifelineDouble: true
     },
     usedQuestionIds: new Set(),
     game: null
@@ -830,8 +832,8 @@ function startGame(room) {
     autoNextTimer: null,
     answers: new Map(),
     lifelines: {
-      A: { fifty: true, double: true },
-      B: { fifty: true, double: true }
+      A: { fifty: room.config.lifelineFifty !== false, double: room.config.lifelineDouble !== false },
+      B: { fifty: room.config.lifelineFifty !== false, double: room.config.lifelineDouble !== false }
     },
     roundLifelines: {
       A: { eliminatedOptions: [], doubleActive: false, lastUsedBy: null },
@@ -1315,6 +1317,12 @@ io.on('connection', (socket) => {
     if (typeof patch.autoAdvance === 'boolean') {
       room.config.autoAdvance = patch.autoAdvance;
     }
+    if (typeof patch.lifelineFifty === 'boolean') {
+      room.config.lifelineFifty = patch.lifelineFifty;
+    }
+    if (typeof patch.lifelineDouble === 'boolean') {
+      room.config.lifelineDouble = patch.lifelineDouble;
+    }
     broadcastRoomState(room);
     cb({ ok: true });
   });
@@ -1327,6 +1335,12 @@ io.on('connection', (socket) => {
     }
     if (type !== 'fifty' && type !== 'double') {
       return cb({ error: 'Comodín inválido.' });
+    }
+    if (
+      (type === 'fifty' && room.config.lifelineFifty === false) ||
+      (type === 'double' && room.config.lifelineDouble === false)
+    ) {
+      return cb({ error: 'Este comodín está desactivado en esta partida.' });
     }
     const teamLifelines = room.game.lifelines[player.team];
     const roundLifelines = room.game.roundLifelines[player.team];

@@ -42,30 +42,38 @@
         <p class="question-text">{{ round.question }}</p>
 
         @if (r.lifelines; as life) {
-          <div class="lifelines-bar">
-            <button
-              type="button"
-              class="lifeline-btn"
-              [class.active]="life.eliminatedOptions.length > 0"
-              [disabled]="!life.fiftyAvailable"
-              (click)="game.useLifeline('fifty')"
-            >
-              {{ life.eliminatedOptions.length > 0 ? '50/50 activo' : life.fiftyAvailable ? 'Comodín 50/50' : '50/50 usado' }}
-            </button>
-            <button
-              type="button"
-              class="lifeline-btn"
-              [class.active]="life.doubleActive"
-              [disabled]="!life.doubleAvailable"
-              (click)="game.useLifeline('double')"
-            >
-              {{ life.doubleActive ? '¡x2 Puntos activo!' : life.doubleAvailable ? 'Comodín x2' : 'x2 usado' }}
-            </button>
-          </div>
+          @if (r.config.lifelineFifty !== false || r.config.lifelineDouble !== false) {
+            <div class="lifelines-bar">
+              @if (r.config.lifelineFifty !== false) {
+                <button
+                  type="button"
+                  class="lifeline-btn"
+                  [class.active]="life.eliminatedOptions.length > 0"
+                  [disabled]="!life.fiftyAvailable"
+                  (click)="game.useLifeline('fifty')"
+                >
+                  <bq-icon name="half" />
+                  <span>{{ life.eliminatedOptions.length > 0 ? '50/50 activo' : life.fiftyAvailable ? 'Comodín 50/50' : '50/50 usado' }}</span>
+                </button>
+              }
+              @if (r.config.lifelineDouble !== false) {
+                <button
+                  type="button"
+                  class="lifeline-btn"
+                  [class.active]="life.doubleActive"
+                  [disabled]="!life.doubleAvailable"
+                  (click)="game.useLifeline('double')"
+                >
+                  <bq-icon name="bolt" />
+                  <span>{{ life.doubleActive ? '¡x2 puntos activo!' : life.doubleAvailable ? 'Comodín x2 puntos' : 'x2 puntos usado' }}</span>
+                </button>
+              }
+            </div>
+          }
 
           @if (life.lastUsedBy; as used) {
             <div class="lifeline-banner">
-              {{ used.type === 'fifty' ? used.name + ' activó 50/50 para tu equipo' : used.name + ' activó x2 Puntos para tu equipo' }}
+              {{ used.type === 'fifty' ? used.name + ' activó 50/50 para tu equipo' : used.name + ' activó x2 puntos para tu equipo' }}
             </div>
           }
         }

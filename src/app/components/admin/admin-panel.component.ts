@@ -79,12 +79,14 @@ interface EditingTopic {
               @if (!ed.isNew) {
                 <label class="config-row">
                   <span>Tema activo para jugar</span>
-                  <input
-                    type="checkbox"
-                    class="toggle-checkbox"
-                    [ngModel]="!ed.disabled"
-                    (ngModelChange)="ed.disabled = !$event"
-                  />
+                  <span class="switch">
+                    <input
+                      type="checkbox"
+                      [ngModel]="!ed.disabled"
+                      (ngModelChange)="ed.disabled = !$event"
+                    />
+                    <i aria-hidden="true"></i>
+                  </span>
                 </label>
               }
 

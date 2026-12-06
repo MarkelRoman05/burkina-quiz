@@ -86,6 +86,14 @@ export class LobbyComponent {
     this.game.updateConfig({ autoAdvance: val });
   }
 
+  setLifelineFifty(val: boolean): void {
+    this.game.updateConfig({ lifelineFifty: val });
+  }
+
+  setLifelineDouble(val: boolean): void {
+    this.game.updateConfig({ lifelineDouble: val });
+  }
+
   async copyCode(): Promise<void> {
     const code = this.game.room()?.code;
     if (!code) return;

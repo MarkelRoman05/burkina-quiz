@@ -339,6 +339,20 @@ describe('Burkina Quiz — Backend, Multiplayer & Admin Security', () => {
       const rev = await revPromise;
       assert.equal(rev.reveal.teamA.doubleUsed, true);
       assert.equal(rev.reveal.teamB.doubleUsed, false);
+
+      // Volver al lobby, desactivar ambos comodines y comprobar que se bloquean
+      await emitAck(p1, 'game:backToLobby', {});
+      const cfgOff = await emitAck(p1, 'host:config', { lifelineFifty: false, lifelineDouble: false });
+      assert.equal(cfgOff.ok, true);
+      const qNoLifePromise = waitForState(p1, (s) => s.phase === 'question');
+      await emitAck(p1, 'game:start', {});
+      const sNoLife = await qNoLifePromise;
+      assert.equal(sNoLife.lifelines.fiftyAvailable, false);
+      assert.equal(sNoLife.lifelines.doubleAvailable, false);
+      const blockedFifty = await emitAck(p1, 'game:useLifeline', { type: 'fifty' });
+      const blockedDouble = await emitAck(p1, 'game:useLifeline', { type: 'double' });
+      assert.ok(blockedFifty.error);
+      assert.ok(blockedDouble.error);
     } finally {
       p1.disconnect();
       p2.disconnect();
