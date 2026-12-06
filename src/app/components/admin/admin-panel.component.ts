@@ -1,0 +1,400 @@
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { AdminQuestion, AdminRoom, AdminTopic, Difficulty, IconName } from '../../models/game.models';
+import { AdminService } from '../../services/admin.service';
+import { ConfirmService } from '../../services/confirm.service';
+import { ToastService } from '../../services/toast.service';
+import { IconComponent } from '../icon/icon.component';
+
+interface EditingTopic {
+  isNew: boolean;
+  key: string;
+  label: string;
+  icon: string;
+  disabled: boolean;
+  questions: AdminQuestion[];
+  mode: 'individual' | 'json';
+  jsonText: string;
+}
+
+@Component({
+  selector: 'bq-admin-panel',
+  standalone: true,
+  imports: [FormsModule, IconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <main class="shell shell--wide">
+      <section class="view view--top">
+        <header class="admin-header">
+          <h2><bq-icon name="lock" /> Panel Admin</h2>
+          <div class="admin-item-actions">
+            <button type="button" class="btn ghost small" (click)="goToGame()">Juego</button>
+            <button type="button" class="btn secondary small" (click)="admin.logout()">Salir</button>
+          </div>
+        </header>
+
+        <div class="admin-tabs">
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="activeTab() === 'topics'"
+            (click)="switchTab('topics')"
+          >
+            Temas ({{ admin.topics().length }})
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="activeTab() === 'rooms'"
+            (click)="switchTab('rooms')"
+          >
+            Salas activas
+          </button>
+        </div>
+
+        @if (activeTab() === 'topics') {
+          @if (editing(); as ed) {
+            <div class="card">
+              <div class="admin-header">
+                <h3>{{ ed.isNew ? 'Nuevo tema' : 'Editar: ' + ed.label }}</h3>
+                <button type="button" class="btn ghost small" (click)="cancelEdit()">Cancelar</button>
+              </div>
+
+              <div class="q-options-grid">
+                <div class="field-group">
+                  <label>Nombre del tema</label>
+                  <input type="text" [(ngModel)]="ed.label" placeholder="Ej. Cine, Historia…" />
+                </div>
+                <div class="field-group">
+                  <label>Icono</label>
+                  <select [(ngModel)]="ed.icon">
+                    @for (ic of iconOptions; track ic.value) {
+                      <option [value]="ic.value">{{ ic.label }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              @if (!ed.isNew) {
+                <label class="config-row">
+                  <span>Tema activo para jugar</span>
+                  <input
+                    type="checkbox"
+                    class="toggle-checkbox"
+                    [ngModel]="!ed.disabled"
+                    (ngModelChange)="ed.disabled = !$event"
+                  />
+                </label>
+              }
+
+              <div class="admin-header">
+                <label>Preguntas ({{ ed.questions.length }})</label>
+                <div class="mode-toggle">
+                  <button
+                    type="button"
+                    class="mode-btn"
+                    [class.active]="ed.mode === 'individual'"
+                    (click)="setEditMode('individual')"
+                  >Una a una</button>
+                  <button
+                    type="button"
+                    class="mode-btn"
+                    [class.active]="ed.mode === 'json'"
+                    (click)="setEditMode('json')"
+                  >JSON</button>
+                </div>
+              </div>
+
+              @if (ed.mode === 'json') {
+                <textarea
+                  class="json-textarea"
+                  [(ngModel)]="ed.jsonText"
+                  placeholder='[{"question":"...","options":["A","B","C","D"],"correct":0,"difficulty":"media","explanation":"..."}]'
+                ></textarea>
+              } @else {
+                <div class="admin-list">
+                  @for (q of ed.questions; track q.id; let idx = $index) {
+                    <div class="q-editor-card">
+                      <div class="admin-header">
+                        <span class="eyebrow">Pregunta {{ idx + 1 }}</span>
+                        <button type="button" class="mini-btn danger" (click)="removeQuestion(idx)">Borrar</button>
+                      </div>
+                      <input type="text" [(ngModel)]="q.question" placeholder="Enunciado de la pregunta…" />
+                      <div class="q-options-grid">
+                        @for (oi of [0, 1, 2, 3]; track oi) {
+                          <input
+                            type="text"
+                            [ngModel]="q.options[oi]"
+                            (ngModelChange)="q.options[oi] = $event"
+                            [placeholder]="'Opción ' + letters[oi]"
+                          />
+                        }
+                      </div>
+                      <div class="q-options-grid">
+                        <select [(ngModel)]="q.correct">
+                          @for (oi of [0, 1, 2, 3]; track oi) {
+                            <option [ngValue]="oi">Correcta: {{ letters[oi] }}</option>
+                          }
+                        </select>
+                        <select [(ngModel)]="q.difficulty">
+                          <option value="facil">Dificultad: Fácil</option>
+                          <option value="media">Dificultad: Media</option>
+                          <option value="dificil">Dificultad: Difícil</option>
+                        </select>
+                      </div>
+                      <input type="text" [(ngModel)]="q.explanation" placeholder="Explicación breve (opcional)" />
+                    </div>
+                  }
+                  <button type="button" class="btn ghost small" (click)="addQuestion()">+ Añadir pregunta</button>
+                </div>
+              }
+
+              @if (localError() || admin.error()) {
+                <p class="error-msg">{{ localError() || admin.error() }}</p>
+              }
+
+              <button type="button" class="btn primary big" [disabled]="admin.loading()" (click)="saveTopic()">
+                {{ admin.loading() ? 'Guardando…' : 'Guardar tema' }}
+              </button>
+            </div>
+          } @else {
+            <div class="card">
+              <div class="admin-header">
+                <h3>Banco de temas y preguntas</h3>
+                <button type="button" class="btn primary small" (click)="openNewTopic()">+ Nuevo tema</button>
+              </div>
+              <div class="admin-list">
+                @for (topic of admin.topics(); track topic.key) {
+                  <div class="admin-item">
+                    <div class="admin-item-meta">
+                      <div class="admin-item-title">
+                        <bq-icon [name]="iconOf(topic.icon)" />
+                        {{ topic.label }}
+                        @if (topic.disabled) {
+                          <span>(Desactivado)</span>
+                        }
+                      </div>
+                      <div class="admin-item-sub">
+                        {{ topic.questions.length }} preguntas · {{ topic.builtIn ? 'Base' : 'Personalizado' }}
+                      </div>
+                    </div>
+                    <div class="admin-item-actions">
+                      <button type="button" class="btn ghost small" (click)="openEditTopic(topic)">Editar</button>
+                      <button type="button" class="btn secondary small" (click)="deleteTopic(topic)">
+                        {{ topic.builtIn ? 'Desactivar' : 'Borrar' }}
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        } @else {
+          <div class="card">
+            <div class="admin-header">
+              <h3>Salas activas ({{ admin.rooms().length }})</h3>
+              <button type="button" class="btn ghost small" (click)="admin.loadRooms()">Actualizar</button>
+            </div>
+            @if (admin.rooms().length === 0) {
+              <p class="hint">No hay ninguna sala activa ahora mismo.</p>
+            } @else {
+              <div class="admin-list">
+                @for (r of admin.rooms(); track r.code) {
+                  <div class="admin-item">
+                    <div class="admin-item-meta">
+                      <div class="admin-item-title">Sala {{ r.code }} · {{ r.phase.toUpperCase() }}</div>
+                      <div class="admin-item-sub">
+                        {{ r.connected }}/{{ r.players }} conectados ({{ r.teamACount }}v{{ r.teamBCount }}) ·
+                        Marcador {{ r.scoreA }} - {{ r.scoreB }}
+                      </div>
+                    </div>
+                    <button type="button" class="btn secondary small" (click)="closeRoom(r)">Cerrar sala</button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </main>
+  `
+})
+export class AdminPanelComponent implements OnInit {
+  readonly admin = inject(AdminService);
+  private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmService);
+  private readonly toast = inject(ToastService);
+
+  readonly activeTab = signal<'topics' | 'rooms'>('topics');
+  readonly editing = signal<EditingTopic | null>(null);
+  readonly localError = signal<string | null>(null);
+  readonly letters = ['A', 'B', 'C', 'D'];
+  readonly iconOptions = [
+    { value: 'ball', label: 'Fútbol' },
+    { value: 'globe', label: 'Mundo' },
+    { value: 'columns', label: 'Política' },
+    { value: 'bolt', label: 'Rayo' },
+    { value: 'trophy', label: 'Trofeo' },
+    { value: 'star', label: 'Estrella' }
+  ];
+
+  async ngOnInit(): Promise<void> {
+    const ok = await this.admin.checkSession();
+    if (!ok) {
+      await this.router.navigate(['/admin/login']);
+      return;
+    }
+    await this.admin.loadTopics();
+  }
+
+  iconOf(icon: string): IconName {
+    return (icon || 'star') as IconName;
+  }
+
+  goToGame(): void {
+    void this.router.navigate(['/']);
+  }
+
+  async switchTab(tab: 'topics' | 'rooms'): Promise<void> {
+    this.activeTab.set(tab);
+    this.editing.set(null);
+    this.localError.set(null);
+    if (tab === 'topics') await this.admin.loadTopics();
+    else await this.admin.loadRooms();
+  }
+
+  openNewTopic(): void {
+    this.localError.set(null);
+    this.editing.set({
+      isNew: true,
+      key: '',
+      label: '',
+      icon: 'star',
+      disabled: false,
+      questions: [
+        {
+          id: `q-${Date.now()}`,
+          question: '',
+          options: ['', '', '', ''],
+          correct: 0,
+          difficulty: 'media',
+          explanation: ''
+        }
+      ],
+      mode: 'individual',
+      jsonText: '[]'
+    });
+  }
+
+  openEditTopic(topic: AdminTopic): void {
+    this.localError.set(null);
+    this.editing.set({
+      isNew: false,
+      key: topic.key,
+      label: topic.label,
+      icon: topic.icon || 'star',
+      disabled: topic.disabled,
+      questions: topic.questions.map((q) => ({ ...q, options: [...q.options] })),
+      mode: 'individual',
+      jsonText: JSON.stringify(topic.questions, null, 2)
+    });
+  }
+
+  cancelEdit(): void {
+    this.editing.set(null);
+    this.localError.set(null);
+  }
+
+  setEditMode(mode: 'individual' | 'json'): void {
+    const ed = this.editing();
+    if (!ed || ed.mode === mode) return;
+    if (mode === 'json') {
+      ed.jsonText = JSON.stringify(ed.questions, null, 2);
+      ed.mode = 'json';
+    } else {
+      try {
+        const parsed = JSON.parse(ed.jsonText) as AdminQuestion[];
+        if (!Array.isArray(parsed)) throw new Error('Debe ser un array');
+        ed.questions = parsed.map((q, i) => ({
+          id: q.id || `q-${Date.now()}-${i}`,
+          question: q.question || '',
+          options: Array.isArray(q.options) && q.options.length === 4 ? [...q.options] : ['', '', '', ''],
+          correct: Number.isInteger(q.correct) ? q.correct : 0,
+          difficulty: (['facil', 'media', 'dificil'].includes(q.difficulty) ? q.difficulty : 'media') as Difficulty,
+          explanation: q.explanation || ''
+        }));
+        ed.mode = 'individual';
+      } catch {
+        this.toast.notify('Corrige el JSON antes de cambiar de vista.', { tone: 'error' });
+      }
+    }
+  }
+
+  addQuestion(): void {
+    const ed = this.editing();
+    if (!ed) return;
+    ed.questions.push({
+      id: `q-${Date.now()}-${ed.questions.length}`,
+      question: '',
+      options: ['', '', '', ''],
+      correct: 0,
+      difficulty: 'media',
+      explanation: ''
+    });
+  }
+
+  removeQuestion(index: number): void {
+    const ed = this.editing();
+    if (!ed) return;
+    ed.questions.splice(index, 1);
+  }
+
+  async saveTopic(): Promise<void> {
+    const ed = this.editing();
+    if (!ed) return;
+    this.localError.set(null);
+    let questions = ed.questions;
+    if (ed.mode === 'json') {
+      try {
+        const parsed = JSON.parse(ed.jsonText);
+        if (!Array.isArray(parsed)) throw new Error('El JSON debe ser un array de preguntas.');
+        questions = parsed;
+      } catch (err) {
+        this.localError.set(`JSON inválido: ${err instanceof Error ? err.message : String(err)}`);
+        return;
+      }
+    }
+    const ok = await this.admin.saveTopic({
+      isNew: ed.isNew,
+      key: ed.key,
+      label: ed.label,
+      icon: ed.icon,
+      disabled: ed.disabled,
+      questions
+    });
+    if (ok) {
+      this.editing.set(null);
+    }
+  }
+
+  async deleteTopic(topic: AdminTopic): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: topic.builtIn ? 'Desactivar tema' : 'Eliminar tema',
+      message: topic.builtIn
+        ? `¿Desactivar "${topic.label}"? Podrás reactivarlo editándolo.`
+        : `¿Eliminar permanentemente "${topic.label}" y sus ${topic.questions.length} preguntas?`,
+      okText: topic.builtIn ? 'Desactivar' : 'Eliminar'
+    });
+    if (ok) await this.admin.deleteTopic(topic);
+  }
+
+  async closeRoom(room: AdminRoom): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: `Cerrar sala ${room.code}`,
+      message: `¿Seguro que quieres cerrar la sala ${room.code} con ${room.players} jugadores?`,
+      okText: 'Cerrar sala'
+    });
+    if (ok) await this.admin.closeRoom(room.code);
+  }
+}

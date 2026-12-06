@@ -1,0 +1,267 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { io, Socket } from 'socket.io-client';
+import { DifficultyFilter, GamePhase, RoomConfig, RoomState, TeamId } from '../models/game.models';
+import { SoundService } from './sound.service';
+import { ToastService } from './toast.service';
+
+const SESSION_KEY = 'burkina_quiz_session';
+const NAME_KEY = 'burkina_quiz_name';
+
+interface AckRes {
+  ok?: boolean;
+  error?: string;
+  code?: string;
+  playerId?: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class GameService {
+  private readonly toast = inject(ToastService);
+  private readonly sound = inject(SoundService);
+  private readonly socket: Socket;
+
+  readonly room = signal<RoomState | null>(null);
+  readonly name = signal<string>(localStorage.getItem(NAME_KEY) || '');
+  readonly pendingJoinCode = signal<string>('');
+  readonly reconnecting = signal<boolean>(false);
+  readonly clockOffsetMs = signal<number>(0);
+
+  readonly phase = computed<GamePhase>(() => this.room()?.phase ?? 'home');
+  readonly me = computed(() => {
+    const r = this.room();
+    return r ? r.players.find((p) => p.id === r.meId) ?? null : null;
+  });
+  readonly isHost = computed(() => {
+    const r = this.room();
+    return Boolean(r && r.meId === r.hostId);
+  });
+
+  private lastPhase: GamePhase = 'home';
+  private lastRoundIndex = -1;
+
+  constructor() {
+    this.socket = io({ transports: ['websocket', 'polling'] });
+
+    this.socket.on('connect', () => {
+      this.reconnecting.set(false);
+      this.tryRejoinFromUrlOrSession();
+    });
+
+    this.socket.on('disconnect', () => {
+      if (this.room()) {
+        this.reconnecting.set(true);
+      }
+    });
+
+    this.socket.on('room:state', (next: RoomState) => {
+      const prevPhase = this.lastPhase;
+      const prevRound = this.lastRoundIndex;
+      const nextRound = next.round ? next.round.index : -1;
+
+      this.room.set(next);
+      this.lastPhase = next.phase;
+      this.lastRoundIndex = nextRound;
+      if (next.serverNow) {
+        this.clockOffsetMs.set(next.serverNow - Date.now());
+      }
+
+      if (prevPhase !== next.phase || prevRound !== nextRound) {
+        if (next.phase === 'reveal' && next.reveal) {
+          const me = next.players.find((p) => p.id === next.meId);
+          const myOutcome = me?.team === 'B' ? next.reveal.teamB : next.reveal.teamA;
+          if (myOutcome?.correct) this.sound.playCorrect();
+          else this.sound.playWrong();
+        } else if (next.phase === 'finished') {
+          this.sound.playVictory();
+        }
+      }
+
+      const targetHash = `#/room/${next.code}`;
+      if (!window.location.hash.startsWith('#/admin') && window.location.hash !== targetHash) {
+        history.replaceState(null, '', targetHash);
+      }
+    });
+
+    this.socket.on('room:closed', (payload?: { reason?: string }) => {
+      this.clearSession();
+      this.room.set(null);
+      this.lastPhase = 'home';
+      this.toast.notify(payload?.reason || 'La sala se ha cerrado.', { tone: 'warning' });
+      if (!window.location.hash.startsWith('#/admin')) {
+        window.location.hash = '#/';
+      }
+    });
+  }
+
+  private saveSession(code: string, playerId: string): void {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, playerId }));
+  }
+
+  private loadSession(): { code: string; playerId: string } | null {
+    try {
+      return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  private clearSession(): void {
+    sessionStorage.removeItem(SESSION_KEY);
+  }
+
+  private tryRejoinFromUrlOrSession(): void {
+    const hash = window.location.hash || '';
+    const match = hash.match(/^#\/room\/([A-Za-z0-9]{4})$/);
+    const urlCode = match ? match[1].toUpperCase() : null;
+    const saved = this.loadSession();
+
+    if (saved && (!urlCode || saved.code === urlCode)) {
+      this.socket.emit('room:rejoin', saved, (res: AckRes) => {
+        if (res?.error) {
+          this.clearSession();
+          if (urlCode) {
+            this.pendingJoinCode.set(urlCode);
+            this.toast.notify(`Código ${urlCode} listo. Escribe tu nombre y únete.`, { tone: 'info' });
+            window.location.hash = '#/';
+          }
+        }
+      });
+    } else if (urlCode) {
+      this.pendingJoinCode.set(urlCode);
+      this.toast.notify(`Código ${urlCode} listo. Escribe tu nombre y únete.`, { tone: 'info' });
+      window.location.hash = '#/';
+    }
+  }
+
+  createRoom(rawName: string): void {
+    const clean = rawName.trim();
+    if (!clean) {
+      this.toast.notify('Escribe un nombre para crear una sala.', { tone: 'error' });
+      return;
+    }
+    this.sound.playClick();
+    this.name.set(clean);
+    localStorage.setItem(NAME_KEY, clean);
+    this.socket.emit('room:create', { name: clean }, (res: AckRes) => {
+      if (res?.error) {
+        this.toast.notify(res.error, { tone: 'error' });
+        return;
+      }
+      if (res.code && res.playerId) {
+        this.saveSession(res.code, res.playerId);
+      }
+    });
+  }
+
+  joinRoom(rawCode: string, rawName: string): void {
+    const cleanName = rawName.trim();
+    const cleanCode = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    if (!cleanName) {
+      this.toast.notify('Escribe tu nombre para unirte.', { tone: 'error' });
+      return;
+    }
+    if (cleanCode.length !== 4) {
+      this.toast.notify('El código debe tener 4 letras o números.', { tone: 'error' });
+      return;
+    }
+    this.sound.playClick();
+    this.name.set(cleanName);
+    localStorage.setItem(NAME_KEY, cleanName);
+    this.socket.emit('room:join', { code: cleanCode, name: cleanName }, (res: AckRes) => {
+      if (res?.error) {
+        this.toast.notify(res.error, { tone: 'error' });
+        return;
+      }
+      if (res.code && res.playerId) {
+        this.saveSession(res.code, res.playerId);
+        this.pendingJoinCode.set('');
+      }
+    });
+  }
+
+  leaveRoom(): void {
+    this.socket.emit('room:leave', {}, () => {
+      this.clearSession();
+      this.room.set(null);
+      this.lastPhase = 'home';
+      window.location.hash = '#/';
+    });
+  }
+
+  switchTeam(team: TeamId): void {
+    this.sound.playClick();
+    this.socket.emit('team:switch', { team }, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+    });
+  }
+
+  movePlayer(targetId: string, team: TeamId): void {
+    this.socket.emit('host:movePlayer', { targetId, team }, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+    });
+  }
+
+  kickPlayer(targetId: string): void {
+    this.socket.emit('host:kick', { targetId }, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+    });
+  }
+
+  shuffleTeams(): void {
+    this.sound.playClick();
+    this.socket.emit('host:shuffleTeams', {}, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+      else this.toast.notify('Equipos repartidos al azar.', { tone: 'success' });
+    });
+  }
+
+  renameTeam(team: TeamId, name: string): void {
+    this.socket.emit('host:renameTeam', { team, name }, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+    });
+  }
+
+  updateConfig(patch: Partial<RoomConfig> & { difficulty?: DifficultyFilter }): void {
+    this.socket.emit('host:config', patch, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+    });
+  }
+
+  startGame(): void {
+    this.sound.playClick();
+    this.socket.emit('game:start', {}, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+    });
+  }
+
+  answer(optionIndex: number): void {
+    this.sound.playClick();
+    this.socket.emit('game:answer', { optionIndex }, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+    });
+  }
+
+  useLifeline(type: 'fifty' | 'double'): void {
+    this.socket.emit('game:useLifeline', { type }, (res: AckRes) => {
+      if (res?.error) {
+        this.toast.notify(res.error, { tone: 'error' });
+      } else {
+        this.sound.playPowerup();
+      }
+    });
+  }
+
+  next(): void {
+    this.sound.playClick();
+    this.socket.emit('game:next', {}, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+    });
+  }
+
+  backToLobby(): void {
+    this.sound.playClick();
+    this.socket.emit('game:backToLobby', {}, (res: AckRes) => {
+      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
+    });
+  }
+}

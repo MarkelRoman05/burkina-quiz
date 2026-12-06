@@ -1,0 +1,62 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { TeamRevealOutcome } from '../../models/game.models';
+import { GameService } from '../../services/game.service';
+import { SoundService } from '../../services/sound.service';
+import { IconComponent } from '../icon/icon.component';
+import { ScoreboardComponent } from '../scoreboard/scoreboard.component';
+
+@Component({
+  selector: 'bq-reveal',
+  standalone: true,
+  imports: [IconComponent, ScoreboardComponent],
+  templateUrl: './reveal.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class RevealComponent {
+  readonly game = inject(GameService);
+  readonly sound = inject(SoundService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly letters = ['A', 'B', 'C', 'D'];
+  readonly autoSecondsLeft = signal<number | null>(null);
+  private rafId: number | null = null;
+
+  constructor() {
+    effect(() => {
+      const endsAt = this.game.room()?.revealEndsAt ?? null;
+      this.stopLoop();
+      if (!endsAt) {
+        this.autoSecondsLeft.set(null);
+        return;
+      }
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((endsAt - (Date.now() + this.game.clockOffsetMs())) / 1000));
+        this.autoSecondsLeft.set(left);
+        if (left > 0) {
+          this.rafId = requestAnimationFrame(tick);
+        }
+      };
+      tick();
+    });
+
+    this.destroyRef.onDestroy(() => this.stopLoop());
+  }
+
+  private stopLoop(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  choiceLabel(outcome: TeamRevealOutcome): string {
+    return outcome.choice === null ? 'Sin respuesta' : `Opción ${this.letters[outcome.choice]}`;
+  }
+
+  bonusText(outcome: TeamRevealOutcome): string {
+    const parts: string[] = [];
+    if (outcome.speedBonus > 0) parts.push(`+${outcome.speedBonus} vel.`);
+    if (outcome.streakBonus > 0) parts.push(`+${outcome.streakBonus} racha`);
+    return parts.join(' · ');
+  }
+}

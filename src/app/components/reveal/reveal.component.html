@@ -1,0 +1,97 @@
+@if (game.room(); as r) {
+  @if (r.round && r.reveal; as rev) {
+    <section class="view view--top">
+      <div class="game-topbar">
+        <span class="eyebrow">Sala {{ r.code }}</span>
+        <button class="btn ghost small" type="button" (click)="sound.toggleMute()">
+          <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
+          {{ sound.muted() ? 'Silencio' : 'Sonido' }}
+        </button>
+      </div>
+
+      <bq-scoreboard [room]="r" />
+
+      <div class="card">
+        <span class="topic-pill">{{ r.round.topicLabel }}</span>
+        <p class="question-text">{{ r.round.question }}</p>
+
+        <div class="options-list">
+          @for (opt of r.round.options; track $index) {
+            @let isCorrect = $index === rev.correctIndex;
+            @let pickedA = rev.teamA.choice === $index;
+            @let pickedB = rev.teamB.choice === $index;
+            <div
+              class="option-btn option-btn--static"
+              [class.correct]="isCorrect"
+              [class.wrong]="!isCorrect && (pickedA || pickedB)"
+            >
+              <span class="option-main">
+                <span class="option-letter">{{ letters[$index] }}</span>
+                <span>{{ opt }}</span>
+              </span>
+              @if (pickedA || pickedB) {
+                <span class="reveal-badges">
+                  @if (pickedA) {
+                    <span class="badge">{{ r.teams.A.name }}</span>
+                  }
+                  @if (pickedB) {
+                    <span class="badge badge--B">{{ r.teams.B.name }}</span>
+                  }
+                </span>
+              }
+            </div>
+          }
+        </div>
+
+        @if (rev.explanation) {
+          <div class="explanation-box">{{ rev.explanation }}</div>
+        }
+
+        <div class="reveal-teams">
+          @for (entry of [{ key: 'A', team: r.teams.A, out: rev.teamA }, { key: 'B', team: r.teams.B, out: rev.teamB }]; track entry.key) {
+            <div class="reveal-team-card">
+              <span class="eyebrow">{{ entry.team.name }}</span>
+              <span class="reveal-delta" [class.ok]="entry.out.correct" [class.miss]="!entry.out.correct">
+                {{ entry.out.correct ? '+' + entry.out.points + ' pts' : '0 pts' }}
+                @if (entry.out.doubleUsed) {
+                  <span class="double-pill">x2</span>
+                }
+              </span>
+              <span class="hint hint--left">{{ choiceLabel(entry.out) }}</span>
+              @if (bonusText(entry.out)) {
+                <span class="score-streak">{{ bonusText(entry.out) }}</span>
+              }
+              @if (entry.out.members.length > 0) {
+                <div class="reveal-members">
+                  @for (m of entry.out.members; track m.id) {
+                    <span class="member-tag" [class.ok]="m.correct" [class.miss]="!m.correct">
+                      {{ m.correct ? '✓' : '✗' }} {{ m.name }}
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        @if (autoSecondsLeft() !== null) {
+          <p class="info-banner">
+            <bq-icon name="info" />
+            <span>{{ autoSecondsLeft()! > 0 ? 'Siguiente ronda en ' + autoSecondsLeft() + 's…' : 'Avanzando…' }}</span>
+          </p>
+        }
+
+        @if (game.isHost()) {
+          <button type="button" class="btn primary big" (click)="game.next()">
+            {{ rev.isLastQuestion ? 'Ver resultados finales' : 'Siguiente pregunta' }}
+          </button>
+        } @else if (autoSecondsLeft() === null) {
+          <p class="info-banner">
+            <bq-icon name="info" />
+            <span>Esperando al anfitrión para continuar…</span>
+          </p>
+        }
+      </div>
+    </section>
+  }
+}

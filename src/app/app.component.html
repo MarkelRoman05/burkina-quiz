@@ -1,0 +1,21 @@
+<router-outlet />
+@if (!isAdmin()) {
+  <main class="shell">
+    @switch (game.phase()) {
+      @case ('home') { <bq-home /> }
+      @case ('lobby') { <bq-lobby /> }
+      @case ('question') { <bq-game /> }
+      @case ('reveal') { <bq-reveal /> }
+      @case ('finished') { <bq-results /> }
+    }
+  </main>
+
+  @if (game.reconnecting()) {
+    <div class="conn-overlay" role="status">
+      <div class="big-emoji"><bq-icon name="plug" /></div>
+      <p>Reconectando…</p>
+    </div>
+  }
+}
+<bq-toast-container />
+<bq-confirm />

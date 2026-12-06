@@ -1,0 +1,155 @@
+<section class="view">
+  <div class="home-topbar">
+    <button class="btn ghost small" type="button" (click)="openGames()">
+      <bq-icon name="games" /> Otros juegos
+    </button>
+    <div class="home-topbar-right">
+      <button
+        class="btn ghost small"
+        type="button"
+        [attr.aria-label]="sound.muted() ? 'Activar sonido' : 'Silenciar sonido'"
+        (click)="sound.toggleMute()"
+      >
+        <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
+        {{ sound.muted() ? 'Silencio' : 'Sonido' }}
+      </button>
+      <button class="btn ghost small" type="button" (click)="openHelp()">
+        <bq-icon name="help" /> Ayuda
+      </button>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div class="logo"><bq-icon name="bolt" /></div>
+    <h1>
+      <span class="h1-small">Burkina</span>
+      <span class="h1-big">Quiz</span>
+    </h1>
+  </header>
+
+  <div class="card form-card">
+    <div class="field-group">
+      <label for="player-name" class="field-label">Nombre</label>
+      <div class="name-wrapper">
+        <bq-icon name="user" class="field-icon" />
+        <input
+          id="player-name"
+          class="name-input"
+          [(ngModel)]="name"
+          maxlength="20"
+          placeholder="Escribe tu nombre..."
+          autocomplete="off"
+          (keydown.enter)="create()"
+        />
+        @if (name) {
+          <button type="button" class="btn-clear" (click)="name = ''" aria-label="Borrar nombre">
+            <bq-icon name="cross" />
+          </button>
+        }
+      </div>
+    </div>
+
+    <button class="btn primary big" type="button" (click)="create()">
+      <bq-icon name="play" /> Crear sala
+    </button>
+
+    <div class="divider"><span>o únete con un código</span></div>
+
+    <div class="join-block">
+      <div class="code-head">
+        <label for="room-code" class="code-label">Código de sala</label>
+        @if (code) {
+          <button class="code-clear" type="button" (click)="code = ''" aria-label="Limpiar código">
+            <bq-icon name="cross" /> Borrar
+          </button>
+        }
+      </div>
+      <div class="code-field">
+        <div class="code-slots">
+          @for (i of [0, 1, 2, 3]; track i) {
+            <span
+              class="code-slot"
+              [class.code-slot--filled]="!!code[i]"
+              [class.code-slot--active]="codeFocused() && i === (code.length < 4 ? code.length : 3)"
+            >{{ code[i] || '' }}</span>
+          }
+        </div>
+        <input
+          id="room-code"
+          class="code-input"
+          [ngModel]="code"
+          (ngModelChange)="setCode($event)"
+          maxlength="4"
+          autocomplete="off"
+          aria-label="Código de sala"
+          (focus)="codeFocused.set(true)"
+          (blur)="codeFocused.set(false)"
+          (keydown.enter)="join()"
+        />
+      </div>
+      <button class="btn secondary full-width" type="button" (click)="join()">
+        <bq-icon name="logout" /> Unirse
+      </button>
+    </div>
+  </div>
+
+  <p class="hint">Por equipos: 1v1, 2v2, 3v2 o como queráis. Sin registro.</p>
+  <p class="admin-link"><a routerLink="/admin/login">Panel Admin</a></p>
+</section>
+
+<dialog #gamesDlg class="bq-dialog games-modal" closedby="any" aria-labelledby="games-title" (click)="onBackdropClick($event, gamesDlg)">
+  <div class="modal-heading">
+    <h1 id="games-title" class="dialog-title">Otros juegos</h1>
+    <button type="button" class="modal-close" aria-label="Cerrar" autofocus (click)="closeGames()">
+      <bq-icon name="cross" />
+    </button>
+  </div>
+  <div class="games-list">
+    <a class="game-link-card" href="https://impostor.markel05.me" rel="noopener">
+      <div class="game-link-head">
+        <span class="game-link-title">El Impostor</span>
+        <span class="game-link-cta">Jugar →</span>
+      </div>
+      <p class="game-link-desc">Descubre quién no conoce la palabra secreta antes de que sea tarde.</p>
+    </a>
+    <a class="game-link-card game-link-card--current" href="https://burkinaquiz.markel05.me" aria-current="page" (click)="$event.preventDefault(); closeGames()">
+      <div class="game-link-head">
+        <span class="game-link-title">Burkina Quiz</span>
+        <span class="badge">Estás aquí</span>
+      </div>
+      <p class="game-link-desc">Preguntas por equipos (1v1, 2v2, 3v2...) con consenso y comodines.</p>
+    </a>
+  </div>
+</dialog>
+
+<dialog #helpDlg class="bq-dialog help-modal" closedby="any" aria-labelledby="help-title" (click)="onBackdropClick($event, helpDlg)">
+  <div class="modal-heading">
+    <h1 id="help-title" class="dialog-title">¿Cómo se juega?</h1>
+    <button type="button" class="modal-close" aria-label="Cerrar" autofocus (click)="closeHelp()">
+      <bq-icon name="cross" />
+    </button>
+  </div>
+  <div class="help-body">
+    <section class="help-section">
+      <h3>1. Forma dos equipos</h3>
+      <p>Crea una sala y comparte el código de 4 caracteres (o el enlace directo). Pueden jugar <strong>1v1, 2v2, 3v2, 4v3</strong> o cualquier combinación: basta con que haya al menos 1 jugador en cada equipo. El anfitrión puede <strong>renombrar los equipos</strong>, mover jugadores o <strong>repartir al azar</strong>.</p>
+    </section>
+    <section class="help-section">
+      <h3>2. Configura la partida</h3>
+      <p>El anfitrión elige los <strong>temas</strong> (Fútbol, Cultura General, Política o los que añadas desde Admin), el <strong>número de preguntas</strong>, el <strong>tiempo por ronda</strong>, la <strong>dificultad</strong> (Todas, Fácil, Media o Difícil) y si activar el <strong>avance automático (6s)</strong> entre rondas.</p>
+    </section>
+    <section class="help-section">
+      <h3>3. Consenso de equipo</h3>
+      <p>Todos responden a la vez (en ordenador también con las teclas <strong>1-4</strong> o <strong>A-D</strong>). Verás en directo qué opción está votando cada compañero de tu equipo (nunca la del rival) y puedes cambiar tu voto hasta que acabe el tiempo. La respuesta oficial del equipo es la <strong>más votada</strong> (en empate gana la más rápida), así jugar 3v2 es totalmente justo.</p>
+    </section>
+    <section class="help-section">
+      <h3>4. Comodines privados (1 por partida)</h3>
+      <p>Cada equipo dispone de dos comodines durante la partida: <strong>50/50</strong> (descarta 2 opciones incorrectas solo para tu equipo) y <strong>x2</strong> (duplica los puntos de tu equipo en esa ronda si acertáis; el rival no lo sabe hasta la revelación).</p>
+    </section>
+    <section class="help-section">
+      <h3>5. Puntos, rachas y podio</h3>
+      <p>Acertar suma <strong>100 pts</strong> + hasta <strong>50 pts</strong> por rapidez + <strong>25 pts</strong> extra a partir de 3 aciertos seguidos. Tras cada pregunta verás la explicación y quién acertó o falló en cada equipo; al final tendrás el podio, MVP, precisión e <strong>historial de rondas</strong>. Las preguntas no se repiten en partidas seguidas dentro de la misma sala. Puedes activar o silenciar el <strong>sonido</strong> arriba en cualquier momento.</p>
+    </section>
+  </div>
+  <button type="button" class="btn primary big full-width" (click)="closeHelp()">Entendido</button>
+</dialog>

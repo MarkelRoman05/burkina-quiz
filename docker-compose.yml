@@ -1,0 +1,14 @@
+services:
+  burkina-quiz:
+    build: .
+    ports:
+      - "3112:3112"
+    environment:
+      ADMIN_USER: "${ADMIN_USER:-}"
+      ADMIN_PASS: "${ADMIN_PASS:-}"
+    volumes:
+      - burkina-quiz-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  burkina-quiz-data:

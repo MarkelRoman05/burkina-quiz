@@ -1,0 +1,90 @@
+@if (game.room(); as r) {
+  @if (r.summary; as summary) {
+    <section class="view view--top">
+      <div class="game-topbar">
+        <span class="eyebrow">Sala {{ r.code }}</span>
+        <button class="btn ghost small" type="button" (click)="sound.toggleMute()">
+          <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
+          {{ sound.muted() ? 'Silencio' : 'Sonido' }}
+        </button>
+      </div>
+
+      <bq-scoreboard [room]="r" />
+
+      <div class="card">
+        <div class="podium-banner">
+          <bq-icon name="trophy" class="podium-icon" />
+          <div class="podium-title">{{ winnerText() }}</div>
+          @if (summary.mvp; as mvp) {
+            <span class="hint">
+              MVP: <strong>{{ mvp.name }}</strong> ({{ mvp.correctAnswers }}/{{ summary.totalQuestions }} aciertos)
+            </span>
+          }
+        </div>
+
+        <div class="team-stats-grid">
+          <div class="team-stat-box">
+            <span class="eyebrow">{{ r.teams.A.name }}</span>
+            <strong>{{ accuracyA() }}% precisión ({{ r.teams.A.correctCount }}/{{ summary.totalQuestions }})</strong>
+            <span class="hint hint--left">Mejor racha: {{ r.teams.A.bestStreak }}</span>
+          </div>
+          <div class="team-stat-box">
+            <span class="eyebrow">{{ r.teams.B.name }}</span>
+            <strong>{{ accuracyB() }}% precisión ({{ r.teams.B.correctCount }}/{{ summary.totalQuestions }})</strong>
+            <span class="hint hint--left">Mejor racha: {{ r.teams.B.bestStreak }}</span>
+          </div>
+        </div>
+
+        <div class="ranking-list">
+          <span class="field-label">Aciertos individuales</span>
+          @for (p of summary.ranking; track p.id; let i = $index) {
+            <div class="ranking-row">
+              <span>{{ i + 1 }}. {{ p.name }} ({{ r.teams[p.team].name }})</span>
+              <span class="ranking-score">{{ p.correctAnswers }}/{{ summary.totalQuestions }}</span>
+            </div>
+          }
+        </div>
+
+        @if (summary.history.length > 0) {
+          <details class="history-details">
+            <summary>Ver historial de rondas ({{ summary.history.length }})</summary>
+            <div class="history-list">
+              @for (h of summary.history; track $index; let i = $index) {
+                <div class="history-item">
+                  <strong>{{ i + 1 }}. {{ h.question }}</strong>
+                  <div class="history-meta">
+                    <span>Resp.: {{ h.correctText }}</span>
+                    <span>
+                      {{ r.teams.A.name }}: {{ h.teamACorrect ? '✓' : '✗' }} ·
+                      {{ r.teams.B.name }}: {{ h.teamBCorrect ? '✓' : '✗' }}
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+          </details>
+        }
+
+        @if (game.isHost()) {
+          <div class="field-group">
+            <button type="button" class="btn primary big" (click)="game.startGame()">
+              <bq-icon name="play" /> Jugar otra partida
+            </button>
+            <button type="button" class="btn ghost" (click)="game.backToLobby()">
+              Volver al lobby (cambiar equipos / temas)
+            </button>
+          </div>
+        } @else {
+          <p class="info-banner">
+            <bq-icon name="info" />
+            <span>Esperando a que el anfitrión inicie otra partida…</span>
+          </p>
+        }
+      </div>
+
+      <button type="button" class="btn ghost small" (click)="leave()">
+        <bq-icon name="logout" /> Salir de la sala
+      </button>
+    </section>
+  }
+}

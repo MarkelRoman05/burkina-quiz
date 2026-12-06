@@ -1,0 +1,307 @@
+'use strict';
+
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const os = require('node:os');
+const fs = require('node:fs');
+const path = require('node:path');
+const { io: ioClient } = require('socket.io-client');
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'burkina-quiz-test-'));
+process.env.DATA_DIR = tmpDir;
+process.env.ADMIN_USER = 'testadmin';
+process.env.ADMIN_PASS = 'Sup3rS3cur3Pass!';
+process.env.NODE_ENV = 'test';
+
+const { server } = require('../server');
+
+let baseUrl = '';
+
+function connectClient() {
+  return new Promise((resolve, reject) => {
+    const s = ioClient(baseUrl, { transports: ['websocket'], forceNew: true });
+    s.once('connect', () => resolve(s));
+    s.once('connect_error', reject);
+  });
+}
+
+function emitAck(socket, event, payload) {
+  return new Promise((resolve) => {
+    socket.emit(event, payload, (res) => resolve(res));
+  });
+}
+
+function waitForState(socket, predicate, timeoutMs = 4000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off('room:state', onState);
+      reject(new Error('Timeout esperando room:state'));
+    }, timeoutMs);
+    function onState(state) {
+      if (predicate(state)) {
+        clearTimeout(timer);
+        socket.off('room:state', onState);
+        resolve(state);
+      }
+    }
+    socket.on('room:state', onState);
+  });
+}
+
+function extractCookies(res) {
+  const setCookie = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
+  return setCookie.map((c) => c.split(';')[0]).join('; ');
+}
+
+describe('Burkina Quiz — Backend, Multiplayer & Admin Security', () => {
+  before(async () => {
+    await new Promise((resolve) => {
+      server.listen(0, '127.0.0.1', () => {
+        const { port } = server.address();
+        baseUrl = `http://127.0.0.1:${port}`;
+        resolve();
+      });
+    });
+  });
+
+  after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('expone /healthz y los 3 temas iniciales (Fútbol, Cultura General, Política) con headers seguros', async () => {
+    const health = await fetch(`${baseUrl}/healthz`);
+    assert.equal(health.status, 200);
+    assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(health.headers.get('x-frame-options'), 'DENY');
+    assert.ok(health.headers.get('content-security-policy').includes("default-src 'self'"));
+
+    const res = await fetch(`${baseUrl}/api/topics`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    const keys = data.topics.map((t) => t.key);
+    assert.deepEqual(keys, ['futbol', 'cultura_general', 'politica']);
+    for (const t of data.topics) {
+      assert.ok(t.questionCount >= 20, `Tema ${t.key} debe tener al menos 20 preguntas`);
+    }
+  });
+
+  it('protege endpoints de admin con auth por cookie HttpOnly y CSRF token', async () => {
+    // Sin sesión -> 401
+    const unauth = await fetch(`${baseUrl}/api/admin/topics`);
+    assert.equal(unauth.status, 401);
+
+    // Login sin CSRF -> 403
+    const noCsrf = await fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'testadmin', password: 'Sup3rS3cur3Pass!' })
+    });
+    assert.equal(noCsrf.status, 403);
+
+    // Obtener CSRF pre-login
+    const csrfRes = await fetch(`${baseUrl}/api/admin/csrf`);
+    const loginCookie = extractCookies(csrfRes);
+    const { csrfToken: loginCsrf } = await csrfRes.json();
+
+    // Contraseña errónea -> 401
+    const badLogin = await fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: loginCookie,
+        'X-CSRF-Token': loginCsrf
+      },
+      body: JSON.stringify({ username: 'testadmin', password: 'wrong-password' })
+    });
+    assert.equal(badLogin.status, 401);
+
+    // Login válido -> 200 + cookie HttpOnly
+    const okLogin = await fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: loginCookie,
+        'X-CSRF-Token': loginCsrf
+      },
+      body: JSON.stringify({ username: 'testadmin', password: 'Sup3rS3cur3Pass!' })
+    });
+    assert.equal(okLogin.status, 200);
+    const rawSetCookies = okLogin.headers.getSetCookie();
+    assert.ok(rawSetCookies.some((c) => c.includes('bq_admin_session=') && c.includes('HttpOnly')));
+    const sessionCookie = extractCookies(okLogin);
+    const { csrfToken } = await okLogin.json();
+
+    // Crear tema sin CSRF -> 403
+    const createNoCsrf = await fetch(`${baseUrl}/api/admin/topics`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify({ label: 'Cine', questions: [] })
+    });
+    assert.equal(createNoCsrf.status, 403);
+
+    // Crear tema con CSRF -> 200
+    const createOk = await fetch(`${baseUrl}/api/admin/topics`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: sessionCookie,
+        'X-CSRF-Token': csrfToken
+      },
+      body: JSON.stringify({
+        label: 'Cine',
+        icon: 'star',
+        questions: [
+          {
+            question: '¿Quién dirigió Jurassic Park?',
+            options: ['Steven Spielberg', 'James Cameron', 'Ridley Scott', 'George Lucas'],
+            correct: 0,
+            difficulty: 'facil',
+            explanation: 'Estrenada en 1993.'
+          }
+        ]
+      })
+    });
+    assert.equal(createOk.status, 200);
+    const created = await createOk.json();
+    assert.ok(created.topics.some((t) => t.key === 'cine'));
+
+    // Borrar tema personalizado
+    const delOk = await fetch(`${baseUrl}/api/admin/topics/cine`, {
+      method: 'DELETE',
+      headers: { Cookie: sessionCookie, 'X-CSRF-Token': csrfToken }
+    });
+    assert.equal(delOk.status, 200);
+
+    // Logout invalida sesión
+    const logoutRes = await fetch(`${baseUrl}/api/admin/logout`, {
+      method: 'POST',
+      headers: { Cookie: sessionCookie, 'X-CSRF-Token': csrfToken }
+    });
+    assert.equal(logoutRes.status, 200);
+
+    const afterLogout = await fetch(`${baseUrl}/api/admin/topics`, {
+      headers: { Cookie: sessionCookie }
+    });
+    assert.equal(afterLogout.status, 401);
+  });
+
+  it('soporta partida multijugador 3v2 con consenso de equipo y puntuación justa', async () => {
+    const clients = await Promise.all([
+      connectClient(),
+      connectClient(),
+      connectClient(),
+      connectClient(),
+      connectClient()
+    ]);
+
+    try {
+      const [p1, p2, p3, p4, p5] = clients;
+
+      // p1 crea sala (entra en Equipo A)
+      const created = await emitAck(p1, 'room:create', { name: 'Ana' });
+      assert.equal(created.ok, true);
+      const code = created.code;
+
+      // p2..p5 se unen (auto-balance: A, B, A, B, A -> 3v2!)
+      for (const [sock, name] of [
+        [p2, 'Beto'],
+        [p3, 'Carla'],
+        [p4, 'Diego'],
+        [p5, 'Elena']
+      ]) {
+        const joined = await emitAck(sock, 'room:join', { code, name });
+        assert.equal(joined.ok, true);
+      }
+
+      // Configuramos 5 preguntas rápidas de los 3 temas
+      const cfgRes = await emitAck(p1, 'host:config', {
+        topics: ['futbol', 'cultura_general', 'politica'],
+        questionCount: 5,
+        timePerQuestion: 15
+      });
+      assert.equal(cfgRes.ok, true);
+
+      // Empezar partida 3v2
+      const qPromise = waitForState(p1, (s) => s.phase === 'question');
+      const startRes = await emitAck(p1, 'game:start', {});
+      assert.equal(startRes.ok, true);
+
+      const qState = await qPromise;
+      const teamACount = qState.players.filter((p) => p.team === 'A').length;
+      const teamBCount = qState.players.filter((p) => p.team === 'B').length;
+      assert.equal(teamACount, 3);
+      assert.equal(teamBCount, 2);
+
+      // Todos responden -> se resuelve automáticamente a fase 'reveal'
+      const revealPromise = waitForState(p1, (s) => s.phase === 'reveal');
+      // Equipo A (p1, p3, p5): 2 votan opción 0, 1 vota opción 1 -> consenso = 0
+      await emitAck(p1, 'game:answer', { optionIndex: 0 });
+      await emitAck(p3, 'game:answer', { optionIndex: 0 });
+      await emitAck(p5, 'game:answer', { optionIndex: 1 });
+      // Equipo B (p2, p4): ambos votan opción 2 -> consenso = 2
+      await emitAck(p2, 'game:answer', { optionIndex: 2 });
+      await emitAck(p4, 'game:answer', { optionIndex: 2 });
+
+      const revealState = await revealPromise;
+      assert.equal(revealState.reveal.teamA.choice, 0);
+      assert.equal(revealState.reveal.teamB.choice, 2);
+      assert.equal(typeof revealState.reveal.correctIndex, 'number');
+    } finally {
+      clients.forEach((c) => c.disconnect());
+    }
+  });
+
+  it('soporta comodines 50/50 y x2 privados por equipo y filtro de dificultad', async () => {
+    const [p1, p2] = await Promise.all([connectClient(), connectClient()]);
+    try {
+      const created = await emitAck(p1, 'room:create', { name: 'Leo' });
+      const code = created.code;
+      await emitAck(p2, 'room:join', { code, name: 'Mia' });
+
+      const cfgRes = await emitAck(p1, 'host:config', {
+        topics: ['futbol'],
+        questionCount: 5,
+        timePerQuestion: 15,
+        difficulty: 'facil'
+      });
+      assert.equal(cfgRes.ok, true);
+
+      const q1Promise = waitForState(p1, (s) => s.phase === 'question');
+      const q2Promise = waitForState(p2, (s) => s.phase === 'question');
+      await emitAck(p1, 'game:start', {});
+      const [s1, s2] = await Promise.all([q1Promise, q2Promise]);
+      assert.equal(s1.round.difficulty, 'facil');
+      assert.equal(s1.lifelines.fiftyAvailable, true);
+      assert.equal(s2.lifelines.fiftyAvailable, true);
+
+      // Equipo A (p1) activa 50/50 -> solo Equipo A ve 2 opciones eliminadas, Equipo B no
+      const p1FiftyState = waitForState(p1, (s) => s.lifelines?.eliminatedOptions?.length === 2);
+      const p2FiftyState = waitForState(p2, (s) => s.phase === 'question');
+      const fiftyRes = await emitAck(p1, 'game:useLifeline', { type: 'fifty' });
+      assert.equal(fiftyRes.ok, true);
+      const [after1, after2] = await Promise.all([p1FiftyState, p2FiftyState]);
+      assert.equal(after1.lifelines.fiftyAvailable, false);
+      assert.equal(after1.lifelines.eliminatedOptions.length, 2);
+      assert.equal(after2.lifelines.eliminatedOptions.length, 0);
+
+      // No se puede votar una opción eliminada
+      const badVote = await emitAck(p1, 'game:answer', { optionIndex: after1.lifelines.eliminatedOptions[0] });
+      assert.ok(badVote.error);
+
+      // Equipo A activa x2 y ambos responden
+      const dblRes = await emitAck(p1, 'game:useLifeline', { type: 'double' });
+      assert.equal(dblRes.ok, true);
+      const validOpt = [0, 1, 2, 3].find((i) => !after1.lifelines.eliminatedOptions.includes(i));
+      const revPromise = waitForState(p1, (s) => s.phase === 'reveal');
+      await emitAck(p1, 'game:answer', { optionIndex: validOpt });
+      await emitAck(p2, 'game:answer', { optionIndex: 0 });
+      const rev = await revPromise;
+      assert.equal(rev.reveal.teamA.doubleUsed, true);
+      assert.equal(rev.reveal.teamB.doubleUsed, false);
+    } finally {
+      p1.disconnect();
+      p2.disconnect();
+    }
+  });
+});
