@@ -6,7 +6,7 @@ const http = require('http');
 const crypto = require('crypto');
 const express = require('express');
 const { Server } = require('socket.io');
-const { DEFAULT_TOPICS } = require('./questions');
+const db = require('./db');
 
 const PORT = Number(process.env.PORT) || 3112;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -25,11 +25,10 @@ const API_WINDOW_MS = 60 * 1000;
 const API_MAX_REQUESTS = 180;
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS']);
-const ALLOWED_ICONS = new Set(['ball', 'globe', 'columns', 'bolt', 'book', 'film', 'music', 'flask', 'star', 'trophy']);
+const ALLOWED_ICONS = new Set(['ball', 'globe', 'columns', 'bolt', 'book', 'film', 'music', 'flask', 'gamepad', 'star', 'trophy']);
 const ALLOWED_DIFFICULTIES = new Set(['facil', 'media', 'dificil']);
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
-const ADMIN_CONFIG_FILE = path.join(DATA_DIR, 'admin-config.json');
 const ADMIN_CREDENTIALS_FILE = path.join(DATA_DIR, 'admin-credentials.json');
 
 /* ------------------------------------------------------------------ */
@@ -160,74 +159,28 @@ function sanitizeQuestion(q, fallbackId) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Admin Config Persistence                                            */
+/* Topics & Questions Store (PostgreSQL primary, memory for tests)     */
 /* ------------------------------------------------------------------ */
 
-function loadAdminConfig() {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(ADMIN_CONFIG_FILE, 'utf8'));
-    return {
-      topicOverrides: parsed.topicOverrides && typeof parsed.topicOverrides === 'object' ? parsed.topicOverrides : {},
-      customTopics: parsed.customTopics && typeof parsed.customTopics === 'object' ? parsed.customTopics : {},
-      disabledTopics: parsed.disabledTopics && typeof parsed.disabledTopics === 'object' ? parsed.disabledTopics : {},
-      topicOrder: Array.isArray(parsed.topicOrder) ? parsed.topicOrder : []
-    };
-  } catch {
-    return { topicOverrides: {}, customTopics: {}, disabledTopics: {}, topicOrder: [] };
-  }
+let topicsCache = [];
+
+async function initTopicStore() {
+  if (!db.isDbConfigured()) return;
+  await db.ensureSchema();
+  topicsCache = (await db.loadTopicsFromDb()) || [];
 }
 
-function saveAdminConfig(cfg) {
-  const tmpFile = `${ADMIN_CONFIG_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(cfg, null, 2), { mode: 0o600 });
-  fs.renameSync(tmpFile, ADMIN_CONFIG_FILE);
+async function refreshDbTopicsCache() {
+  if (!db.isDbConfigured()) return;
+  topicsCache = (await db.loadTopicsFromDb()) || [];
 }
 
-let adminConfig = loadAdminConfig();
+function setTopicsForTest(topics) {
+  topicsCache = Array.isArray(topics) ? topics : [];
+}
 
 function getResolvedTopics({ includeDisabled = false } = {}) {
-  const map = {};
-  for (const [key, topic] of Object.entries(DEFAULT_TOPICS)) {
-    const disabled = Boolean(adminConfig.disabledTopics[key]);
-    if (disabled && !includeDisabled) continue;
-    const override = adminConfig.topicOverrides[key];
-    map[key] = {
-      key,
-      label: override?.label || topic.label,
-      icon: override?.icon || topic.icon || 'book',
-      builtIn: true,
-      disabled,
-      questions: Array.isArray(override?.questions) ? override.questions : topic.questions
-    };
-  }
-  for (const [key, topic] of Object.entries(adminConfig.customTopics)) {
-    const disabled = Boolean(adminConfig.disabledTopics[key]);
-    if (disabled && !includeDisabled) continue;
-    map[key] = {
-      key,
-      label: topic.label,
-      icon: topic.icon || 'star',
-      builtIn: false,
-      disabled,
-      questions: Array.isArray(topic.questions) ? topic.questions : []
-    };
-  }
-
-  const orderedKeys = [];
-  const seen = new Set();
-  for (const k of adminConfig.topicOrder) {
-    if (map[k] && !seen.has(k)) {
-      orderedKeys.push(k);
-      seen.add(k);
-    }
-  }
-  for (const k of Object.keys(map)) {
-    if (!seen.has(k)) {
-      orderedKeys.push(k);
-      seen.add(k);
-    }
-  }
-  return orderedKeys.map((k) => map[k]);
+  return includeDisabled ? topicsCache : topicsCache.filter((t) => !t.disabled);
 }
 
 function getPublicTopics() {
@@ -351,10 +304,23 @@ app.use(
 );
 
 app.get('/healthz', (_req, res) => {
-  res.json({ ok: true, app: 'burkina-quiz', uptime: Math.round(process.uptime()) });
+  res.json({
+    ok: true,
+    app: 'burkina-quiz',
+    storage: db.isDbConfigured() ? 'postgres' : 'local',
+    topics: getResolvedTopics({ includeDisabled: false }).length,
+    uptime: Math.round(process.uptime())
+  });
 });
 
-app.get('/api/topics', (_req, res) => {
+app.get('/api/topics', async (_req, res) => {
+  if (db.isDbConfigured()) {
+    try {
+      await refreshDbTopicsCache();
+    } catch {
+      // serve cached topics if transient DB issue occurs
+    }
+  }
   res.json({ topics: getPublicTopics() });
 });
 
@@ -427,71 +393,97 @@ app.post('/api/admin/logout', adminAuth, (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/admin/topics', adminAuth, (_req, res) => {
+app.get('/api/admin/topics', adminAuth, async (_req, res) => {
+  if (db.isDbConfigured()) {
+    try {
+      await refreshDbTopicsCache();
+    } catch {
+      return res.status(500).json({ error: 'Error al leer los temas de la base de datos.' });
+    }
+  }
   res.json({ topics: getResolvedTopics({ includeDisabled: true }) });
 });
 
-app.post('/api/admin/topics', adminAuth, (req, res) => {
+app.post('/api/admin/topics', adminAuth, async (req, res) => {
   const { key, label, icon, questions } = req.body || {};
   const cleanLabel = typeof label === 'string' ? label.trim().slice(0, 36) : '';
   if (!cleanLabel) return res.status(400).json({ error: 'El nombre del tema es obligatorio' });
   const cleanKey = sanitizeTopicKey(key || cleanLabel);
   if (!cleanKey) return res.status(400).json({ error: 'Clave de tema inválida' });
-  if (DEFAULT_TOPICS[cleanKey] || adminConfig.customTopics[cleanKey]) {
-    return res.status(400).json({ error: 'Ya existe un tema con esa clave' });
-  }
   const cleanIcon = ALLOWED_ICONS.has(icon) ? icon : 'star';
   const cleanQuestions = Array.isArray(questions)
     ? questions.map((q, i) => sanitizeQuestion(q, `${cleanKey}-${i + 1}`)).filter(Boolean)
     : [];
 
-  adminConfig.customTopics[cleanKey] = {
-    label: cleanLabel,
-    icon: cleanIcon,
-    questions: cleanQuestions
-  };
-  delete adminConfig.disabledTopics[cleanKey];
-  saveAdminConfig(adminConfig);
+  if (topicsCache.some((t) => t.key === cleanKey)) {
+    return res.status(400).json({ error: 'Ya existe un tema con esa clave' });
+  }
+
+  if (db.isDbConfigured()) {
+    try {
+      await db.createTopicInDb({
+        key: cleanKey,
+        label: cleanLabel,
+        icon: cleanIcon,
+        builtIn: false,
+        disabled: false,
+        questions: cleanQuestions
+      });
+      await refreshDbTopicsCache();
+    } catch {
+      return res.status(500).json({ error: 'No se pudo guardar el tema en la base de datos.' });
+    }
+  } else {
+    topicsCache.push({
+      key: cleanKey,
+      label: cleanLabel,
+      icon: cleanIcon,
+      builtIn: false,
+      disabled: false,
+      questions: cleanQuestions
+    });
+  }
+
   for (const room of rooms.values()) {
     if (room.phase === 'lobby') broadcastRoomState(room);
   }
   res.json({ ok: true, key: cleanKey, topics: getResolvedTopics({ includeDisabled: true }) });
 });
 
-app.put('/api/admin/topics/:key', adminAuth, (req, res) => {
+app.put('/api/admin/topics/:key', adminAuth, async (req, res) => {
   const key = sanitizeTopicKey(req.params.key);
-  const isBuiltIn = Boolean(DEFAULT_TOPICS[key]);
-  const isCustom = Boolean(adminConfig.customTopics[key]);
-  if (!isBuiltIn && !isCustom) return res.status(404).json({ error: 'Tema no encontrado' });
-
   const { label, icon, questions, disabled } = req.body || {};
-  const target = isBuiltIn
-    ? (adminConfig.topicOverrides[key] ||= {
-        label: DEFAULT_TOPICS[key].label,
-        icon: DEFAULT_TOPICS[key].icon,
-        questions: [...DEFAULT_TOPICS[key].questions]
-      })
-    : adminConfig.customTopics[key];
 
-  if (typeof label === 'string' && label.trim()) {
-    target.label = label.trim().slice(0, 36);
-  }
-  if (typeof icon === 'string' && ALLOWED_ICONS.has(icon)) {
-    target.icon = icon;
-  }
+  let cleanQuestions;
   if (Array.isArray(questions)) {
-    const cleanQuestions = questions.map((q, i) => sanitizeQuestion(q, `${key}-${i + 1}`)).filter(Boolean);
+    cleanQuestions = questions.map((q, i) => sanitizeQuestion(q, `${key}-${i + 1}`)).filter(Boolean);
     if (cleanQuestions.length === 0 && questions.length > 0) {
       return res.status(400).json({ error: 'Ninguna pregunta válida en el envío (verifica pregunta, 4 opciones y respuesta correcta 0-3)' });
     }
-    target.questions = cleanQuestions;
-  }
-  if (typeof disabled === 'boolean') {
-    if (disabled) adminConfig.disabledTopics[key] = true;
-    else delete adminConfig.disabledTopics[key];
   }
 
-  saveAdminConfig(adminConfig);
+  const existing = topicsCache.find((t) => t.key === key);
+  if (!existing) return res.status(404).json({ error: 'Tema no encontrado' });
+
+  if (db.isDbConfigured()) {
+    try {
+      await db.updateTopicInDb(key, {
+        label: typeof label === 'string' && label.trim() ? label.trim().slice(0, 36) : undefined,
+        icon: typeof icon === 'string' && ALLOWED_ICONS.has(icon) ? icon : undefined,
+        disabled: typeof disabled === 'boolean' ? disabled : undefined,
+        questions: cleanQuestions
+      });
+      await refreshDbTopicsCache();
+    } catch {
+      return res.status(500).json({ error: 'No se pudo actualizar el tema en la base de datos.' });
+    }
+  } else {
+    if (typeof label === 'string' && label.trim()) existing.label = label.trim().slice(0, 36);
+    if (typeof icon === 'string' && ALLOWED_ICONS.has(icon)) existing.icon = icon;
+    if (Array.isArray(cleanQuestions)) existing.questions = cleanQuestions;
+    if (typeof disabled === 'boolean') existing.disabled = disabled;
+  }
+
   for (const room of rooms.values()) {
     if (disabled === true) {
       room.config.topics = room.config.topics.filter((t) => t !== key);
@@ -501,20 +493,23 @@ app.put('/api/admin/topics/:key', adminAuth, (req, res) => {
   res.json({ ok: true, topics: getResolvedTopics({ includeDisabled: true }) });
 });
 
-app.delete('/api/admin/topics/:key', adminAuth, (req, res) => {
+app.delete('/api/admin/topics/:key', adminAuth, async (req, res) => {
   const key = sanitizeTopicKey(req.params.key);
-  const isBuiltIn = Boolean(DEFAULT_TOPICS[key]);
-  const isCustom = Boolean(adminConfig.customTopics[key]);
-  if (!isBuiltIn && !isCustom) return res.status(404).json({ error: 'Tema no encontrado' });
+  const existing = topicsCache.find((t) => t.key === key);
+  if (!existing) return res.status(404).json({ error: 'Tema no encontrado' });
 
-  if (isBuiltIn) {
-    adminConfig.disabledTopics[key] = true;
+  if (db.isDbConfigured()) {
+    try {
+      await db.deleteTopicInDb(key, existing.builtIn);
+      await refreshDbTopicsCache();
+    } catch {
+      return res.status(500).json({ error: 'No se pudo eliminar el tema en la base de datos.' });
+    }
+  } else if (existing.builtIn) {
+    existing.disabled = true;
   } else {
-    delete adminConfig.customTopics[key];
-    delete adminConfig.disabledTopics[key];
+    topicsCache = topicsCache.filter((t) => t.key !== key);
   }
-  adminConfig.topicOrder = adminConfig.topicOrder.filter((k) => k !== key);
-  saveAdminConfig(adminConfig);
 
   for (const room of rooms.values()) {
     room.config.topics = room.config.topics.filter((t) => t !== key);
@@ -1500,9 +1495,25 @@ app.get('*', (_req, res) => {
 });
 
 if (require.main === module) {
-  server.listen(PORT, HOST, () => {
-    console.log(`Burkina Quiz escuchando en http://${HOST}:${PORT}`);
-  });
+  initTopicStore()
+    .then(() => {
+      server.listen(PORT, HOST, () => {
+        const mode = db.isDbConfigured() ? 'PostgreSQL' : 'local';
+        console.log(`Burkina Quiz escuchando en http://${HOST}:${PORT} (almacenamiento: ${mode})`);
+      });
+    })
+    .catch((err) => {
+      console.error('Error inicializando almacenamiento de preguntas:', err.message);
+      process.exit(1);
+    });
+
+  const shutdown = () => {
+    server.close(() => {
+      db.closePool().finally(() => process.exit(0));
+    });
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
-module.exports = { app, server, io, rooms, hashPassword };
+module.exports = { app, server, io, rooms, hashPassword, initTopicStore, setTopicsForTest, closePool: db.closePool };

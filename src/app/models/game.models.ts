@@ -28,7 +28,12 @@ export type IconName =
   | 'info'
   | 'plug'
   | 'users'
-  | 'crown';
+  | 'crown'
+  | 'film'
+  | 'music'
+  | 'flask'
+  | 'book'
+  | 'gamepad';
 
 export interface TeamState {
   id: TeamId;

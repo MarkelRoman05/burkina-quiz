@@ -234,6 +234,11 @@ export class AdminPanelComponent implements OnInit {
     { value: 'ball', label: 'Fútbol' },
     { value: 'globe', label: 'Mundo' },
     { value: 'columns', label: 'Política' },
+    { value: 'film', label: 'Cine y Series' },
+    { value: 'music', label: 'Música' },
+    { value: 'gamepad', label: 'Videojuegos' },
+    { value: 'flask', label: 'Ciencia' },
+    { value: 'book', label: 'Historia / Libro' },
     { value: 'bolt', label: 'Rayo' },
     { value: 'trophy', label: 'Trofeo' },
     { value: 'star', label: 'Estrella' }

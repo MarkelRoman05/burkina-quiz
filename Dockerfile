@@ -5,8 +5,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm install --no-audit --no-fund
 
-COPY angular.json tsconfig*.json server.js questions.js ./
-COPY questions ./questions
+COPY angular.json tsconfig*.json server.js db.js ./
 COPY scripts ./scripts
 COPY src ./src
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund

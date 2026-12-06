@@ -9,6 +9,7 @@
     "build": "ng build",
     "dev": "node scripts/dev.js",
     "set-admin": "node scripts/set-admin.js",
+    "seed:dev": "node scripts/seed-db.js",
     "test": "node --test test/*.test.js"
   },
   "engines": {
@@ -22,6 +23,7 @@
     "@angular/platform-browser": "^22.1.1",
     "@angular/router": "^22.1.1",
     "express": "^4.21.2",
+    "pg": "^8.23.1",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.3",
     "zone.js": "^0.15.1"

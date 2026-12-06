@@ -103,6 +103,29 @@ import { IconName } from '../../models/game.models';
         @case ('crown') {
           <path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" />
         }
+        @case ('film') {
+          <rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4" fill="none" stroke="currentColor" stroke-width="2" />
+        }
+        @case ('music') {
+          <path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2.1" />
+          <circle cx="18" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="2.1" />
+        }
+        @case ('flask') {
+          <path d="M9 3h6M10 3v5.5L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 8.5V3" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M7.5 14.5h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        }
+        @case ('book') {
+          <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" />
+          <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20" fill="none" stroke="currentColor" stroke-width="2" />
+        }
+        @case ('gamepad') {
+          <rect x="2.5" y="7" width="19" height="10.5" rx="5" fill="none" stroke="currentColor" stroke-width="2.1" />
+          <path d="M7.5 10.5v3.5M5.8 12.25h3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <circle cx="15.5" cy="11.2" r="1" fill="currentColor" />
+          <circle cx="17.8" cy="13.2" r="1" fill="currentColor" />
+        }
         @default {
           <path fill="currentColor" d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5-4.8-4.6 6.6-.9L12 2.5z" />
         }
