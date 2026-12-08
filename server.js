@@ -129,6 +129,9 @@ const sanitizeTeamName = (raw) => {
 
 const normalizeCode = (raw) => (typeof raw === 'string' ? raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) : '');
 
+const normalizeQuestionText = (raw) =>
+  typeof raw === 'string' ? raw.trim().toLowerCase().replace(/\s+/g, ' ') : '';
+
 const sanitizeTopicKey = (raw) => {
   if (typeof raw !== 'string') return '';
   const key = raw
@@ -589,6 +592,9 @@ function createRoom(hostName) {
       lifelineDouble: true
     },
     usedQuestionIds: new Set(),
+    usedQuestionTexts: new Set(),
+    questionLastPlayedGame: new Map(),
+    gameSeq: 0,
     game: null
   };
   room.players.set(hostId, {
@@ -753,15 +759,35 @@ function broadcastRoomState(room) {
   }
 }
 
+function isQuestionUsed(room, q) {
+  if (room.usedQuestionIds.has(q.id)) return true;
+  const norm = normalizeQuestionText(q.question);
+  return Boolean(norm && room.usedQuestionTexts.has(norm));
+}
+
+function markQuestionUsed(room, q) {
+  if (!q) return;
+  room.usedQuestionIds.add(q.id);
+  const norm = normalizeQuestionText(q.question);
+  if (norm) room.usedQuestionTexts.add(norm);
+  room.questionLastPlayedGame.set(q.id, room.gameSeq);
+}
+
 function startGame(room) {
   const activeTopics = getResolvedTopics({ includeDisabled: false });
   const selectedSet = new Set(room.config.topics);
   const diffFilter = room.config.difficulty || 'todas';
-  let pool = [];
+  const seenIds = new Set();
+  const seenTexts = new Set();
+  const pool = [];
   for (const topic of activeTopics) {
     if (!selectedSet.has(topic.key)) continue;
     for (const q of topic.questions) {
       if (diffFilter !== 'todas' && (q.difficulty || 'media') !== diffFilter) continue;
+      const norm = normalizeQuestionText(q.question);
+      if (seenIds.has(q.id) || (norm && seenTexts.has(norm))) continue;
+      seenIds.add(q.id);
+      if (norm) seenTexts.add(norm);
       pool.push({
         ...q,
         topicKey: topic.key,
@@ -799,18 +825,45 @@ function startGame(room) {
     p.totalResponseMs = 0;
   }
 
-  const count = Math.min(room.config.questionCount, pool.length);
-  const unused = pool.filter((q) => !room.usedQuestionIds.has(q.id));
+  room.gameSeq += 1;
+
+  const requestedCount = Math.min(room.config.questionCount, pool.length);
+  const unused = pool.filter((q) => !isQuestionUsed(room, q));
   let chosen;
-  if (unused.length >= count) {
-    chosen = shuffle(unused).slice(0, count);
+  let notice = null;
+
+  if (unused.length >= requestedCount) {
+    chosen = shuffle(unused).slice(0, requestedCount);
+  } else if (unused.length > 0) {
+    chosen = shuffle(unused);
+    notice = {
+      text:
+        unused.length === 1
+          ? 'Solo quedaba 1 pregunta sin jugar en estos temas. Esta partida tendrá 1 pregunta para evitar repetidas.'
+          : `Solo quedaban ${unused.length} preguntas sin jugar en estos temas. Esta partida tendrá ${unused.length} preguntas para evitar repetidas.`,
+      tone: 'info'
+    };
   } else {
-    const remainingPool = pool.filter((q) => room.usedQuestionIds.has(q.id));
-    chosen = [...shuffle(unused), ...shuffle(remainingPool).slice(0, count - unused.length)];
-    room.usedQuestionIds.clear();
-  }
-  for (const q of chosen) {
-    room.usedQuestionIds.add(q.id);
+    for (const q of pool) {
+      room.usedQuestionIds.delete(q.id);
+      const norm = normalizeQuestionText(q.question);
+      if (norm) room.usedQuestionTexts.delete(norm);
+    }
+    const bySeq = new Map();
+    for (const q of pool) {
+      const seq = room.questionLastPlayedGame.get(q.id) ?? 0;
+      if (!bySeq.has(seq)) bySeq.set(seq, []);
+      bySeq.get(seq).push(q);
+    }
+    const ordered = [];
+    for (const seq of [...bySeq.keys()].sort((a, b) => a - b)) {
+      ordered.push(...shuffle(bySeq.get(seq)));
+    }
+    chosen = ordered.slice(0, requestedCount);
+    notice = {
+      text: 'Ya habéis jugado todas las preguntas de estos temas. Se reinicia el mazo priorizando las más antiguas.',
+      tone: 'info'
+    };
   }
 
   const selectedQuestions = chosen.map((q) => {
@@ -844,6 +897,9 @@ function startGame(room) {
   };
 
   launchCurrentQuestion(room);
+  if (notice) {
+    emitRoomNotice(room, notice);
+  }
   return { ok: true };
 }
 
@@ -852,6 +908,7 @@ function launchCurrentQuestion(room) {
   const now = Date.now();
   const durationMs = room.config.timePerQuestion * 1000;
   room.phase = 'question';
+  markQuestionUsed(room, room.game.questions[room.game.currentIndex]);
   room.game.answers = new Map();
   room.game.lastReveal = null;
   room.game.revealEndsAt = null;

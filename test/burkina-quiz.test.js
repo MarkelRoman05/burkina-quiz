@@ -484,4 +484,129 @@ describe('Burkina Quiz — Backend, Multiplayer & Admin Security', () => {
       if (p2Reconnected) p2Reconnected.disconnect();
     }
   });
+
+  it('evita preguntas repetidas entre partidas en la misma sala, reinicia solo el mazo agotado y prioriza las más antiguas', async () => {
+    const [p1, p2] = await Promise.all([connectClient(), connectClient()]);
+
+    async function playFullGame(host, guest) {
+      const seenQuestions = [];
+      let statePromise = waitForState(host, (s) => s.phase === 'question');
+      const startRes = await emitAck(host, 'game:start', {});
+      assert.equal(startRes.ok, true);
+      let state = await statePromise;
+
+      while (true) {
+        seenQuestions.push(state.round.question);
+        const revealPromise = waitForState(host, (s) => s.phase === 'reveal');
+        await emitAck(host, 'game:answer', { optionIndex: 0 });
+        await emitAck(guest, 'game:answer', { optionIndex: 0 });
+        const revealState = await revealPromise;
+
+        const nextPhasePromise = waitForState(host, (s) =>
+          revealState.reveal.isLastQuestion ? s.phase === 'finished' : s.phase === 'question'
+        );
+        const nextRes = await emitAck(host, 'game:next', {});
+        assert.equal(nextRes.ok, true);
+        const nextState = await nextPhasePromise;
+        if (nextState.phase === 'finished') break;
+        state = nextState;
+      }
+      return seenQuestions;
+    }
+
+    try {
+      const created = await emitAck(p1, 'room:create', { name: 'Vera' });
+      const code = created.code;
+      await emitAck(p2, 'room:join', { code, name: 'Omar' });
+
+      // 3 temas = 9 preguntas totales; pedimos 5 por partida
+      const cfg1 = await emitAck(p1, 'host:config', {
+        topics: ['futbol', 'cultura_general', 'politica'],
+        questionCount: 5,
+        timePerQuestion: 15
+      });
+      assert.equal(cfg1.ok, true);
+
+      // Partida 1: 5 preguntas
+      const game1 = await playFullGame(p1, p2);
+      assert.equal(game1.length, 5);
+      assert.equal(new Set(game1).size, 5);
+
+      // Partida 2 directa desde 'finished': deben salir SOLO las 4 restantes, 0 repetidas
+      const game2 = await playFullGame(p1, p2);
+      assert.equal(game2.length, 4);
+      const overlap12 = game2.filter((q) => game1.includes(q));
+      assert.deepEqual(overlap12, []);
+
+      // Partida 3 (todas agotadas): reinicia mazo priorizando las 5 de la Partida 1 -> 0 repetidas de la Partida 2
+      const game3 = await playFullGame(p1, p2);
+      assert.equal(game3.length, 5);
+      const overlap23 = game3.filter((q) => game2.includes(q));
+      assert.deepEqual(overlap23, []);
+    } finally {
+      p1.disconnect();
+      p2.disconnect();
+    }
+  });
+
+  it('al agotar un tema no borra las preguntas ya usadas de otros temas y no marca preguntas no mostradas si se vuelve al lobby', async () => {
+    const [p1, p2] = await Promise.all([connectClient(), connectClient()]);
+
+    async function playFullGame(host, guest) {
+      const seen = [];
+      let statePromise = waitForState(host, (s) => s.phase === 'question');
+      const startRes = await emitAck(host, 'game:start', {});
+      assert.equal(startRes.ok, true);
+      let state = await statePromise;
+      while (true) {
+        seen.push(state.round.question);
+        const revP = waitForState(host, (s) => s.phase === 'reveal');
+        await emitAck(host, 'game:answer', { optionIndex: 0 });
+        await emitAck(guest, 'game:answer', { optionIndex: 0 });
+        const rev = await revP;
+        const nextP = waitForState(host, (s) => (rev.reveal.isLastQuestion ? s.phase === 'finished' : s.phase === 'question'));
+        await emitAck(host, 'game:next', {});
+        const next = await nextP;
+        if (next.phase === 'finished') break;
+        state = next;
+      }
+      return seen;
+    }
+
+    try {
+      const created = await emitAck(p1, 'room:create', { name: 'Inés' });
+      const code = created.code;
+      await emitAck(p2, 'room:join', { code, name: 'Gael' });
+
+      // Empezar partida de 'futbol' (5 preguntas), ver SOLO la 1ª y volver al lobby
+      await emitAck(p1, 'host:config', { topics: ['futbol'], questionCount: 5, timePerQuestion: 15 });
+      const firstQP = waitForState(p1, (s) => s.phase === 'question');
+      await emitAck(p1, 'game:start', {});
+      const firstQState = await firstQP;
+      const shownFootballQ = firstQState.round.question;
+
+      const lobbyP = waitForState(p1, (s) => s.phase === 'lobby');
+      await emitAck(p1, 'game:backToLobby', {});
+      await lobbyP;
+
+      // Cambiar a 'politica' (2 preguntas), jugarla entera 2 veces para forzar el reinicio del mazo de 'politica'
+      await emitAck(p1, 'host:config', { topics: ['politica'], questionCount: 5 });
+      const pol1 = await playFullGame(p1, p2);
+      assert.equal(pol1.length, 2);
+      const pol2 = await playFullGame(p1, p2);
+      assert.equal(pol2.length, 2);
+
+      // Volver a 'futbol': deben salir las 4 preguntas que NO se llegaron a mostrar, y NO la que sí se mostró
+      const lobbyP2 = waitForState(p1, (s) => s.phase === 'lobby');
+      await emitAck(p1, 'game:backToLobby', {});
+      await lobbyP2;
+      await emitAck(p1, 'host:config', { topics: ['futbol'], questionCount: 5 });
+      const futRemaining = await playFullGame(p1, p2);
+      assert.equal(futRemaining.length, 4);
+      assert.equal(futRemaining.includes(shownFootballQ), false);
+    } finally {
+      p1.disconnect();
+      p2.disconnect();
+    }
+  });
 });
