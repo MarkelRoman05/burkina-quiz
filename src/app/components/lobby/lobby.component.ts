@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DifficultyFilter, IconName, PlayerState, TeamId } from '../../models/game.models';
 import { ConfirmService } from '../../services/confirm.service';
@@ -20,12 +20,39 @@ export class LobbyComponent {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
 
-  readonly renamingTeam = signal<TeamId | null>(null);
-  renameDraft = '';
+  readonly teamColors = [
+    '#ffe14d',
+    '#ff6a55',
+    '#4ea8ff',
+    '#4ee6a0',
+    '#b87aff',
+    '#ff6ec7',
+    '#ff9f43',
+    '#2ee6d6'
+  ];
+
+  private readonly teamDlg = viewChild<ElementRef<HTMLDialogElement>>('teamDlg');
+  private readonly playerDlg = viewChild<ElementRef<HTMLDialogElement>>('playerDlg');
+  readonly editingTeam = signal<TeamId | null>(null);
+  readonly managingPlayer = signal<PlayerState | null>(null);
+  editTeamName = '';
+  readonly editTeamColor = signal<string>('#ffe14d');
   readonly canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   readonly teamAPlayers = computed(() => (this.game.room()?.players ?? []).filter((p) => p.team === 'A'));
   readonly teamBPlayers = computed(() => (this.game.room()?.players ?? []).filter((p) => p.team === 'B'));
+
+  readonly otherTeamColor = computed(() => {
+    const r = this.game.room();
+    const team = this.editingTeam();
+    if (!r || !team) return '';
+    const other: TeamId = team === 'A' ? 'B' : 'A';
+    return (r.teams[other].color || (other === 'A' ? '#ffe14d' : '#ff6a55')).toLowerCase();
+  });
+
+  readonly availableColors = computed(() =>
+    this.teamColors.filter((c) => c.toLowerCase() !== this.otherTeamColor())
+  );
 
   readonly canStart = computed(() => {
     const r = this.game.room();
@@ -46,19 +73,94 @@ export class LobbyComponent {
     return (icon || 'star') as IconName;
   }
 
-  startRename(team: TeamId): void {
+  openEditTeam(team: TeamId): void {
     const r = this.game.room();
-    if (!r) return;
-    this.renameDraft = r.teams[team].name;
-    this.renamingTeam.set(team);
+    if (!r || !this.game.isHost()) return;
+    this.sound.playClick();
+    this.editingTeam.set(team);
+    this.editTeamName = r.teams[team].name;
+    this.editTeamColor.set(r.teams[team].color || (team === 'A' ? '#ffe14d' : '#ff6a55'));
+    this.teamDlg()?.nativeElement.showModal();
   }
 
-  commitRename(team: TeamId): void {
-    const clean = this.renameDraft.trim();
-    if (clean) {
-      this.game.renameTeam(team, clean);
+  closeEditTeam(): void {
+    this.teamDlg()?.nativeElement.close();
+    this.editingTeam.set(null);
+  }
+
+  setCustomColor(color: string): void {
+    const clean = (color || '').trim().toLowerCase();
+    if (clean === this.otherTeamColor()) {
+      this.toast.notify('Ese color ya lo está usando el otro equipo.', { tone: 'warning' });
+      return;
     }
-    this.renamingTeam.set(null);
+    this.editTeamColor.set(clean);
+  }
+
+  saveEditTeam(): void {
+    const team = this.editingTeam();
+    const clean = this.editTeamName.trim();
+    if (!team || !clean) return;
+    if (this.editTeamColor().toLowerCase() === this.otherTeamColor()) {
+      this.toast.notify('Los dos equipos no pueden tener el mismo color.', { tone: 'warning' });
+      return;
+    }
+    this.sound.playClick();
+    this.game.renameTeam(team, clean, this.editTeamColor());
+    this.closeEditTeam();
+  }
+
+  onEditBackdropClick(event: MouseEvent, dlg: HTMLDialogElement): void {
+    const rect = dlg.getBoundingClientRect();
+    const outside =
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom;
+    if (outside) {
+      this.closeEditTeam();
+    }
+  }
+
+  openPlayerMenu(player: PlayerState): void {
+    if (!this.game.isHost()) return;
+    this.sound.playClick();
+    this.managingPlayer.set(player);
+    this.playerDlg()?.nativeElement.showModal();
+  }
+
+  closePlayerMenu(): void {
+    this.playerDlg()?.nativeElement.close();
+    this.managingPlayer.set(null);
+  }
+
+  onPlayerBackdropClick(event: MouseEvent, dlg: HTMLDialogElement): void {
+    const rect = dlg.getBoundingClientRect();
+    const outside =
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom;
+    if (outside) {
+      this.closePlayerMenu();
+    }
+  }
+
+  moveManagedPlayer(player: PlayerState): void {
+    const other: TeamId = player.team === 'A' ? 'B' : 'A';
+    this.sound.playClick();
+    this.game.movePlayer(player.id, other);
+    this.closePlayerMenu();
+  }
+
+  promoteManagedPlayer(player: PlayerState): void {
+    this.closePlayerMenu();
+    void this.promoteToHost(player);
+  }
+
+  kickManagedPlayer(player: PlayerState): void {
+    this.closePlayerMenu();
+    void this.kickPlayer(player);
   }
 
   toggleTopic(key: string): void {

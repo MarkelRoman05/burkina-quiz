@@ -40,11 +40,14 @@ export type IconName =
   | 'gauge'
   | 'fastForward'
   | 'tag'
-  | 'arrowRight';
+  | 'arrowRight'
+  | 'more'
+  | 'swap';
 
 export interface TeamState {
   id: TeamId;
   name: string;
+  color?: string;
   score: number;
   streak: number;
   bestStreak: number;

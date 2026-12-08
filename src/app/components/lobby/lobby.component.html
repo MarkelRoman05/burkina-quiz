@@ -47,30 +47,20 @@
       @let key = teamKey === 'A' ? 'A' : 'B';
       @let team = r.teams[key];
       @let players = key === 'A' ? teamAPlayers() : teamBPlayers();
-      @let otherKey = key === 'A' ? 'B' : 'A';
-      <div class="team-slab" [class.team-slab--A]="key === 'A'" [class.team-slab--B]="key === 'B'">
-        @if (game.isHost() && renamingTeam() === key) {
-        <form class="team-rename-form" (ngSubmit)="commitRename(key)">
-          <input type="text" class="team-rename-input" [(ngModel)]="renameDraft" name="renameDraft" maxlength="24"
-            aria-label="Nuevo nombre del equipo" (keydown.escape)="renamingTeam.set(null)" />
-          <button type="submit" class="mini-btn">OK</button>
-          <button type="button" class="mini-btn danger" aria-label="Cancelar renombrado"
-            (click)="renamingTeam.set(null)">✕</button>
-        </form>
-        } @else {
+      <div class="team-slab" [class.team-slab--A]="key === 'A'" [class.team-slab--B]="key === 'B'"
+        [style.--team-color]="team.color || (key === 'A' ? '#ffe14d' : '#ff6a55')">
         <div class="team-head">
           <div class="team-title-row">
             <span class="team-name">{{ team.name }}</span>
             @if (game.isHost()) {
-            <button type="button" class="mini-btn" [attr.aria-label]="'Renombrar ' + team.name"
-              (click)="startRename(key)">
+            <button type="button" class="mini-btn team-edit-btn" [attr.aria-label]="'Editar ' + team.name"
+              title="Editar equipo" (click)="openEditTeam(key)">
               <bq-icon name="edit" />
             </button>
             }
           </div>
           <span class="team-count">{{ players.length }}</span>
         </div>
-        }
 
         <div class="team-players">
           @if (players.length === 0) {
@@ -80,19 +70,25 @@
           <div class="player-chip" [class.me]="p.id === r.meId" [class.off]="!p.connected">
             <div class="player-left">
               <span class="dot" [class.off]="!p.connected"></span>
-              <span class="player-name">{{ p.name }}</span>
-              @if (p.isHost) {
-              <span class="badge">Host</span>
-              }
+              <div class="player-info">
+                <span class="player-name">{{ p.name }}</span>
+                @if (p.isHost || p.id === r.meId) {
+                <div class="player-badges">
+                  @if (p.id === r.meId) {
+                  <span class="badge badge--me">Tú</span>
+                  }
+                  @if (p.isHost) {
+                  <span class="badge">Host</span>
+                  }
+                </div>
+                }
+              </div>
             </div>
             @if (game.isHost() && p.id !== r.meId) {
-            <div class="player-actions">
-              <button type="button" class="mini-btn" title="Cambiar de equipo"
-                (click)="game.movePlayer(p.id, otherKey)">⇄</button>
-              <button type="button" class="mini-btn host-promote" title="Hacer anfitrión" [disabled]="!p.connected"
-                (click)="promoteToHost(p)"><bq-icon name="crown" /></button>
-              <button type="button" class="mini-btn danger" title="Expulsar" (click)="kickPlayer(p)">✕</button>
-            </div>
+            <button type="button" class="mini-btn player-menu-btn" [attr.aria-label]="'Opciones de ' + p.name"
+              title="Opciones de jugador" (click)="openPlayerMenu(p)">
+              <bq-icon name="more" />
+            </button>
             }
           </div>
           }
@@ -100,11 +96,11 @@
         </div>
 
         @if (game.me()?.team !== key) {
-        <button type="button" class="btn ghost small full-width" (click)="game.switchTeam(key)">
+        <button type="button" class="btn ghost small full-width team-join-btn" (click)="game.switchTeam(key)">
           Unirme a {{ team.name }}
         </button>
         } @else {
-        <span class="hint">Tu equipo</span>
+        <span class="hint team-mine-label">Tu equipo</span>
         }
       </div>
       }
@@ -210,5 +206,86 @@
     </p>
     }
   </div>
+
+  <dialog #teamDlg class="bq-dialog team-edit-modal" closedby="any" aria-labelledby="team-edit-title"
+    (click)="onEditBackdropClick($event, teamDlg)">
+    <div class="modal-heading">
+      <h2 id="team-edit-title" class="dialog-title">Editar equipo</h2>
+      <button type="button" class="modal-close" aria-label="Cerrar" (click)="closeEditTeam()">
+        <bq-icon name="cross" />
+      </button>
+    </div>
+
+    <form class="team-edit-form" (ngSubmit)="saveEditTeam()">
+      <div class="team-edit-preview" [style.--team-color]="editTeamColor()">
+        <span class="team-name">{{ editTeamName.trim() || 'Nombre del equipo' }}</span>
+      </div>
+
+      <div class="field-group">
+        <label for="edit-team-name" class="field-label">Nombre del equipo</label>
+        <input id="edit-team-name" type="text" [(ngModel)]="editTeamName" name="editTeamName" maxlength="24"
+          placeholder="Ej. Los Relámpagos" required />
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Color del equipo</span>
+        <div class="color-swatches">
+          @for (c of availableColors(); track c) {
+          <button type="button" class="color-swatch" [class.selected]="editTeamColor() === c"
+            [style.background]="c" [attr.aria-label]="'Color ' + c" [attr.aria-pressed]="editTeamColor() === c"
+            (click)="editTeamColor.set(c)">
+            @if (editTeamColor() === c) {
+            <bq-icon name="check" />
+            }
+          </button>
+          }
+          <label class="color-swatch color-swatch--custom" title="Color personalizado"
+            [style.background]="!teamColors.includes(editTeamColor()) ? editTeamColor() : null"
+            [class.selected]="!teamColors.includes(editTeamColor())">
+            <input type="color" [ngModel]="editTeamColor()" (ngModelChange)="setCustomColor($event)"
+              name="customTeamColor" aria-label="Elegir color personalizado" />
+            <bq-icon name="edit" />
+          </label>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" (click)="closeEditTeam()">Cancelar</button>
+        <button type="submit" class="btn primary" [disabled]="!editTeamName.trim()">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog #playerDlg class="bq-dialog player-menu-modal" closedby="any" aria-labelledby="player-menu-title"
+    (click)="onPlayerBackdropClick($event, playerDlg)">
+    @if (managingPlayer(); as mp) {
+    @let otherTeamKey = mp.team === 'A' ? 'B' : 'A';
+    <div class="modal-heading">
+      <div class="player-menu-header">
+        <span class="dot" [class.off]="!mp.connected"></span>
+        <h2 id="player-menu-title" class="dialog-title">{{ mp.name }}</h2>
+      </div>
+      <button type="button" class="modal-close" aria-label="Cerrar" autofocus (click)="closePlayerMenu()">
+        <bq-icon name="cross" />
+      </button>
+    </div>
+
+    <div class="player-menu-actions">
+      <button type="button" class="btn ghost player-menu-option" (click)="moveManagedPlayer(mp)">
+        <bq-icon name="swap" />
+        <span>Cambiar a {{ r.teams[otherTeamKey].name }}</span>
+      </button>
+      <button type="button" class="btn ghost player-menu-option host-promote" [disabled]="!mp.connected"
+        (click)="promoteManagedPlayer(mp)">
+        <bq-icon name="crown" />
+        <span>Hacer anfitrión</span>
+      </button>
+      <button type="button" class="btn ghost player-menu-option danger" (click)="kickManagedPlayer(mp)">
+        <bq-icon name="cross" />
+        <span>Expulsar de la sala</span>
+      </button>
+    </div>
+    }
+  </dialog>
 </section>
 }

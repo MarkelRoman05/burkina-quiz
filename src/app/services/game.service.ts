@@ -282,8 +282,8 @@ export class GameService {
     });
   }
 
-  renameTeam(team: TeamId, name: string): void {
-    this.socket.emit('host:renameTeam', { team, name }, (res: AckRes) => {
+  renameTeam(team: TeamId, name: string, color?: string): void {
+    this.socket.emit('host:renameTeam', { team, name, color }, (res: AckRes) => {
       if (res?.error) this.toast.notify(res.error, { tone: 'error' });
     });
   }

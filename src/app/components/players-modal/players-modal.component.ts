@@ -36,7 +36,8 @@ import { IconComponent } from '../icon/icon.component';
             @let key = teamKey === 'A' ? 'A' : 'B';
             @let team = r.teams[key];
             @let members = key === 'A' ? teamAPlayers() : teamBPlayers();
-            <div class="team-slab" [class.team-slab--A]="key === 'A'" [class.team-slab--B]="key === 'B'">
+            <div class="team-slab" [class.team-slab--A]="key === 'A'" [class.team-slab--B]="key === 'B'"
+              [style.--team-color]="team.color || (key === 'A' ? '#ffe14d' : '#ff6a55')">
               <div class="team-head">
                 <span class="team-name">{{ team.name }}</span>
                 <span class="team-count">{{ members.length }}</span>

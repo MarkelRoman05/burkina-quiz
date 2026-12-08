@@ -575,8 +575,8 @@ function createRoom(hostName) {
     lastActivityAt: Date.now(),
     emptySince: null,
     teams: {
-      A: { id: 'A', name: 'Equipo amarillo', score: 0, streak: 0, bestStreak: 0, correctCount: 0 },
-      B: { id: 'B', name: 'Equipo rojo', score: 0, streak: 0, bestStreak: 0, correctCount: 0 }
+      A: { id: 'A', name: 'Equipo 1', color: '#ffe14d', score: 0, streak: 0, bestStreak: 0, correctCount: 0 },
+      B: { id: 'B', name: 'Equipo 2', color: '#ff6a55', score: 0, streak: 0, bestStreak: 0, correctCount: 0 }
     },
     players: new Map(),
     config: {
@@ -1237,13 +1237,22 @@ io.on('connection', (socket) => {
     cb({ ok: true });
   });
 
-  socket.on('host:renameTeam', ({ team, name } = {}, cb = () => {}) => {
+  socket.on('host:renameTeam', ({ team, name, color } = {}, cb = () => {}) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.hostId !== socket.data.playerId || room.phase !== 'lobby') {
-      return cb({ error: 'Solo el anfitrión puede renombrar equipos.' });
+      return cb({ error: 'Solo el anfitrión puede editar equipos.' });
     }
     const clean = sanitizeTeamName(name);
     if (!clean || (team !== 'A' && team !== 'B')) return cb({ error: 'Nombre inválido.' });
+    if (typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color.trim())) {
+      const nextColor = color.trim().toLowerCase();
+      const otherKey = team === 'A' ? 'B' : 'A';
+      const otherColor = (room.teams[otherKey].color || (otherKey === 'A' ? '#ffe14d' : '#ff6a55')).toLowerCase();
+      if (nextColor === otherColor) {
+        return cb({ error: 'Los dos equipos no pueden tener el mismo color.' });
+      }
+      room.teams[team].color = nextColor;
+    }
     room.teams[team].name = clean;
     broadcastRoomState(room);
     cb({ ok: true });
