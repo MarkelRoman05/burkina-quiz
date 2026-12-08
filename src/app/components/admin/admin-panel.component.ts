@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AdminQuestion, AdminRoom, AdminTopic, Difficulty, IconName } from '../../models/game.models';
@@ -115,7 +115,7 @@ interface EditingTopic {
                   placeholder='[{"question":"...","options":["A","B","C","D"],"correct":0,"difficulty":"media","explanation":"..."}]'
                 ></textarea>
               } @else {
-                <div class="admin-list">
+                <div #questionsList class="q-editor-list" aria-label="Preguntas del tema">
                   @for (q of ed.questions; track q.id; let idx = $index) {
                     <div class="q-editor-card">
                       <div class="admin-header">
@@ -148,8 +148,8 @@ interface EditingTopic {
                       <input type="text" [(ngModel)]="q.explanation" placeholder="Explicación breve (opcional)" />
                     </div>
                   }
-                  <button type="button" class="btn ghost small" (click)="addQuestion()">+ Añadir pregunta</button>
                 </div>
+                <button type="button" class="btn ghost small" (click)="addQuestion()">+ Añadir pregunta</button>
               }
 
               @if (localError() || admin.error()) {
@@ -227,6 +227,8 @@ export class AdminPanelComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
+
+  private readonly questionsList = viewChild<ElementRef<HTMLDivElement>>('questionsList');
 
   readonly activeTab = signal<'topics' | 'rooms'>('topics');
   readonly editing = signal<EditingTopic | null>(null);
@@ -375,6 +377,10 @@ export class AdminPanelComponent implements OnInit {
           explanation: ''
         }
       ]
+    });
+    requestAnimationFrame(() => {
+      const el = this.questionsList()?.nativeElement;
+      if (el) el.scrollTop = el.scrollHeight;
     });
   }
 
