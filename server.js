@@ -1276,24 +1276,6 @@ io.on('connection', (socket) => {
     cb({ ok: true });
   });
 
-  socket.on('host:shuffleTeams', (_payload, cb = () => {}) => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.hostId !== socket.data.playerId || room.phase !== 'lobby') {
-      return cb({ error: 'Solo el anfitrión puede repartir equipos.' });
-    }
-    const shuffled = shuffle([...room.players.values()]);
-    shuffled.forEach((p, idx) => {
-      p.team = idx % 2 === 0 ? 'A' : 'B';
-    });
-    broadcastRoomState(room);
-    emitRoomNotice(
-      room,
-      { text: 'El anfitrión ha repartido los equipos al azar.', tone: 'info' },
-      { excludeSocketId: socket.id }
-    );
-    cb({ ok: true });
-  });
-
   socket.on('host:renameTeam', ({ team, name, color } = {}, cb = () => {}) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.hostId !== socket.data.playerId || room.phase !== 'lobby') {

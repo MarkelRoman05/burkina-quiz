@@ -31,29 +31,20 @@
       </div>
     </div>
 
-    <div class="lobby-toolbar">
-      <span class="matchup-pill">{{ teamAPlayers().length }} vs {{ teamBPlayers().length }}</span>
-      @if (game.isHost()) {
-      <button type="button" class="btn ghost small" (click)="game.shuffleTeams()">
-        <bq-icon name="shuffle" /> Repartir al azar
-      </button>
-      } @else {
-      <span class="hint">Pulsa un equipo para cambiarte</span>
-      }
-    </div>
-
     <div class="teams-grid">
       @for (teamKey of ['A', 'B']; track teamKey) {
       @let key = teamKey === 'A' ? 'A' : 'B';
       @let team = r.teams[key];
       @let players = key === 'A' ? teamAPlayers() : teamBPlayers();
+      @let isMyTeam = game.me()?.team === key;
       <div class="team-slab" [class.team-slab--A]="key === 'A'" [class.team-slab--B]="key === 'B'"
+        [class.is-mine]="isMyTeam"
         [style.--team-color]="team.color || (key === 'A' ? '#ffe14d' : '#ff6a55')">
         <div class="team-head">
           <div class="team-title-row">
             <span class="team-name">{{ team.name }}</span>
             @if (game.isHost()) {
-            <button type="button" class="mini-btn team-edit-btn" [attr.aria-label]="'Editar ' + team.name"
+            <button type="button" class="team-edit-btn" [attr.aria-label]="'Editar ' + team.name"
               title="Editar equipo" (click)="openEditTeam(key)">
               <bq-icon name="edit" />
             </button>
@@ -62,129 +53,145 @@
           <span class="team-count">{{ players.length }}</span>
         </div>
 
-        <div class="team-players">
-          @if (players.length === 0) {
-          <p class="hint">Sin jugadores</p>
-          } @else {
-          @for (p of players; track p.id) {
-          <div class="player-chip" [class.me]="p.id === r.meId" [class.off]="!p.connected">
-            <div class="player-left">
-              <span class="dot" [class.off]="!p.connected"></span>
-              <div class="player-info">
+        <div class="team-body">
+          <div class="team-players">
+            @if (players.length === 0) {
+            <p class="team-empty">Sin jugadores</p>
+            } @else {
+            @for (p of players; track p.id) {
+            <div class="player-chip" [class.me]="p.id === r.meId" [class.off]="!p.connected">
+              <div class="player-left">
+                <span class="dot" [class.off]="!p.connected"></span>
                 <span class="player-name">{{ p.name }}</span>
-                @if (p.isHost || p.id === r.meId) {
-                <div class="player-badges">
-                  @if (p.id === r.meId) {
-                  <span class="badge badge--me">Tú</span>
-                  }
-                  @if (p.isHost) {
-                  <span class="badge">Host</span>
-                  }
-                </div>
+                @if (p.id === r.meId) {
+                <span class="player-me-tag">TÚ</span>
+                }
+                @if (p.isHost) {
+                <span class="player-crown" title="Anfitrión" aria-label="Anfitrión">
+                  <bq-icon name="crown" />
+                </span>
                 }
               </div>
+              @if (game.isHost() && p.id !== r.meId) {
+              <button type="button" class="mini-btn player-menu-btn" [attr.aria-label]="'Opciones de ' + p.name"
+                title="Opciones de jugador" (click)="openPlayerMenu(p)">
+                <bq-icon name="more" />
+              </button>
+              }
             </div>
-            @if (game.isHost() && p.id !== r.meId) {
-            <button type="button" class="mini-btn player-menu-btn" [attr.aria-label]="'Opciones de ' + p.name"
-              title="Opciones de jugador" (click)="openPlayerMenu(p)">
-              <bq-icon name="more" />
-            </button>
+            }
             }
           </div>
-          }
+
+          @if (!isMyTeam) {
+          <button type="button" class="team-join-btn" (click)="game.switchTeam(key)">
+            Unirme
+          </button>
           }
         </div>
-
-        @if (game.me()?.team !== key) {
-        <button type="button" class="btn ghost small full-width team-join-btn" (click)="game.switchTeam(key)">
-          Unirme a {{ team.name }}
-        </button>
-        } @else {
-        <span class="hint team-mine-label">Tu equipo</span>
-        }
       </div>
       }
     </div>
 
     <div class="lobby-section">
-      <span class="field-label config-label-icon"><bq-icon name="tag" /> Temas de la partida</span>
-      <div class="topic-chips">
-        @for (topic of r.availableTopics; track topic.key) {
-        <button type="button" class="topic-chip" [class.selected]="r.config.topics.includes(topic.key)" role="checkbox"
-          [attr.aria-checked]="r.config.topics.includes(topic.key)" [disabled]="!game.isHost()"
-          (click)="toggleTopic(topic.key)">
-          <span class="topic-check" aria-hidden="true">
-            @if (r.config.topics.includes(topic.key)) {
-            <svg viewBox="0 0 12 12" width="10" height="10">
-              <path d="M2 6.5l2.6 2.6L10 3.4" fill="none" stroke="currentColor" stroke-width="2.2"
-                stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
+      <div class="cfg-block">
+        <div class="cfg-head">
+          <span class="cfg-title">Temas</span>
+          <span class="cfg-meta">{{ r.config.topics.length }}/{{ r.availableTopics.length }}</span>
+        </div>
+        <div class="topic-chips">
+          <button type="button" class="topic-chip topic-chip--all" [class.selected]="allTopicsSelected()" role="checkbox"
+            [attr.aria-checked]="allTopicsSelected()" [disabled]="!game.isHost() || r.availableTopics.length === 0"
+            (click)="toggleAllTopics()">
+            TODOS
+          </button>
+          @for (topic of r.availableTopics; track topic.key) {
+          <button type="button" class="topic-chip" [class.selected]="r.config.topics.includes(topic.key)" role="checkbox"
+            [attr.aria-checked]="r.config.topics.includes(topic.key)" [disabled]="!game.isHost()"
+            (click)="toggleTopic(topic.key)">
+            <bq-icon [name]="iconOf(topic.icon)" />
+            <span>{{ topic.label }}</span>
+            <span class="topic-count">{{ topic.questionCount }}</span>
+          </button>
+          }
+        </div>
+      </div>
+
+      <div class="cfg-grid-2">
+        <div class="cfg-block">
+          <span class="cfg-title">Preguntas totales</span>
+          <div class="seg-group" role="radiogroup" aria-label="Preguntas totales">
+            @for (n of [5, 10, 15, 20]; track n) {
+            <button type="button" class="seg-btn" [class.active]="r.config.questionCount === n" role="radio"
+              [attr.aria-checked]="r.config.questionCount === n" [disabled]="!game.isHost()"
+              (click)="setQuestionCount(n)">{{ n }}</button>
             }
-          </span>
-          <bq-icon [name]="iconOf(topic.icon)" />
-          {{ topic.label }}
-          <span class="topic-count">({{ topic.questionCount }})</span>
-        </button>
-        }
+          </div>
+        </div>
+
+        <div class="cfg-block">
+          <span class="cfg-title">Tiempo por pregunta</span>
+          <div class="seg-group" role="radiogroup" aria-label="Tiempo por pregunta">
+            @for (s of [15, 20, 30, 45]; track s) {
+            <button type="button" class="seg-btn" [class.active]="r.config.timePerQuestion === s" role="radio"
+              [attr.aria-checked]="r.config.timePerQuestion === s" [disabled]="!game.isHost()"
+              (click)="setTimePerQuestion(s)">{{ s }}s</button>
+            }
+          </div>
+        </div>
       </div>
 
-      <div class="config-row">
-        <label for="cfg-questions" class="config-label-icon"><bq-icon name="list" /> Preguntas totales</label>
-        <select id="cfg-questions" name="questionCount" [ngModel]="r.config.questionCount"
-          (ngModelChange)="setQuestionCount($event)" [disabled]="!game.isHost()">
-          @for (n of [5, 10, 15, 20]; track n) {
-          <option [value]="n">{{ n }} preguntas</option>
+      <div class="cfg-block">
+        <span class="cfg-title">Dificultad</span>
+        <div class="seg-group seg-group--diff" role="radiogroup" aria-label="Dificultad">
+          @for (d of [
+            { value: 'todas', label: 'Todas' },
+            { value: 'facil', label: 'Fácil' },
+            { value: 'media', label: 'Media' },
+            { value: 'dificil', label: 'Difícil' }
+          ]; track d.value) {
+          <button type="button" class="seg-btn" [class]="'seg-btn seg-btn--' + d.value"
+            [class.active]="(r.config.difficulty || 'todas') === d.value" role="radio"
+            [attr.aria-checked]="(r.config.difficulty || 'todas') === d.value" [disabled]="!game.isHost()"
+            (click)="setDifficulty(d.value)">{{ d.label }}</button>
           }
-        </select>
+        </div>
       </div>
 
-      <div class="config-row">
-        <label for="cfg-time" class="config-label-icon"><bq-icon name="clock" /> Tiempo por pregunta</label>
-        <select id="cfg-time" name="timePerQuestion" [ngModel]="r.config.timePerQuestion"
-          (ngModelChange)="setTimePerQuestion($event)" [disabled]="!game.isHost()">
-          @for (s of [15, 20, 30, 45]; track s) {
-          <option [value]="s">{{ s }} segundos</option>
-          }
-        </select>
+      <div class="cfg-block">
+        <span class="cfg-title">Reglas y comodines</span>
+        <div class="arcade-switches">
+          <button type="button" class="arcade-sw" [class.on]="r.config.autoAdvance" role="switch"
+            [attr.aria-checked]="r.config.autoAdvance" [disabled]="!game.isHost()"
+            (click)="setAutoAdvance(!r.config.autoAdvance)">
+            <span class="arcade-sw-top">
+              <bq-icon name="fastForward" />
+              <span class="arcade-sw-state">{{ r.config.autoAdvance ? 'ON' : 'OFF' }}</span>
+            </span>
+            <span class="arcade-sw-label">Avance auto. en 6s</span>
+          </button>
+
+          <button type="button" class="arcade-sw" [class.on]="r.config.lifelineFifty !== false" role="switch"
+            [attr.aria-checked]="r.config.lifelineFifty !== false" [disabled]="!game.isHost()"
+            (click)="setLifelineFifty(r.config.lifelineFifty === false)">
+            <span class="arcade-sw-top">
+              <bq-icon name="half" />
+              <span class="arcade-sw-state">{{ r.config.lifelineFifty !== false ? 'ON' : 'OFF' }}</span>
+            </span>
+            <span class="arcade-sw-label">50/50</span>
+          </button>
+
+          <button type="button" class="arcade-sw" [class.on]="r.config.lifelineDouble !== false" role="switch"
+            [attr.aria-checked]="r.config.lifelineDouble !== false" [disabled]="!game.isHost()"
+            (click)="setLifelineDouble(r.config.lifelineDouble === false)">
+            <span class="arcade-sw-top">
+              <bq-icon name="bolt" />
+              <span class="arcade-sw-state">{{ r.config.lifelineDouble !== false ? 'ON' : 'OFF' }}</span>
+            </span>
+            <span class="arcade-sw-label">×2 pts</span>
+          </button>
+        </div>
       </div>
-
-      <div class="config-row">
-        <label for="cfg-difficulty" class="config-label-icon"><bq-icon name="gauge" /> Dificultad</label>
-        <select id="cfg-difficulty" name="difficulty" [ngModel]="r.config.difficulty || 'todas'"
-          (ngModelChange)="setDifficulty($event)" [disabled]="!game.isHost()">
-          <option value="todas">Todas</option>
-          <option value="facil">Fácil</option>
-          <option value="media">Media</option>
-          <option value="dificil">Difícil</option>
-        </select>
-      </div>
-
-      <label class="config-row">
-        <span class="config-label-icon"><bq-icon name="fastForward" /> Avance automático en cada pregunta (6s)</span>
-        <span class="switch">
-          <input type="checkbox" [ngModel]="r.config.autoAdvance" (ngModelChange)="setAutoAdvance($event)"
-            [disabled]="!game.isHost()" />
-          <i aria-hidden="true"></i>
-        </span>
-      </label>
-
-      <label class="config-row">
-        <span class="config-label-icon"><bq-icon name="half" /> Comodín 50/50</span>
-        <span class="switch">
-          <input type="checkbox" [ngModel]="r.config.lifelineFifty !== false" (ngModelChange)="setLifelineFifty($event)"
-            [disabled]="!game.isHost()" />
-          <i aria-hidden="true"></i>
-        </span>
-      </label>
-
-      <label class="config-row">
-        <span class="config-label-icon"><bq-icon name="bolt" /> Comodín x2 puntos</span>
-        <span class="switch">
-          <input type="checkbox" [ngModel]="r.config.lifelineDouble !== false"
-            (ngModelChange)="setLifelineDouble($event)" [disabled]="!game.isHost()" />
-          <i aria-hidden="true"></i>
-        </span>
-      </label>
     </div>
 
     @if (game.isHost()) {
@@ -231,9 +238,8 @@
         <span class="field-label">Color del equipo</span>
         <div class="color-swatches">
           @for (c of availableColors(); track c) {
-          <button type="button" class="color-swatch" [class.selected]="editTeamColor() === c"
-            [style.background]="c" [attr.aria-label]="'Color ' + c" [attr.aria-pressed]="editTeamColor() === c"
-            (click)="editTeamColor.set(c)">
+          <button type="button" class="color-swatch" [class.selected]="editTeamColor() === c" [style.background]="c"
+            [attr.aria-label]="'Color ' + c" [attr.aria-pressed]="editTeamColor() === c" (click)="editTeamColor.set(c)">
             @if (editTeamColor() === c) {
             <bq-icon name="check" />
             }

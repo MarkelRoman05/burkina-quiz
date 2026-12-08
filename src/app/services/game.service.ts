@@ -274,14 +274,6 @@ export class GameService {
     });
   }
 
-  shuffleTeams(): void {
-    this.sound.playClick();
-    this.socket.emit('host:shuffleTeams', {}, (res: AckRes) => {
-      if (res?.error) this.toast.notify(res.error, { tone: 'error' });
-      else this.toast.notify('Equipos repartidos al azar.', { tone: 'success' });
-    });
-  }
-
   renameTeam(team: TeamId, name: string, color?: string): void {
     this.socket.emit('host:renameTeam', { team, name, color }, (res: AckRes) => {
       if (res?.error) this.toast.notify(res.error, { tone: 'error' });

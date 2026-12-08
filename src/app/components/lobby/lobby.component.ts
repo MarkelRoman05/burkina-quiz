@@ -54,6 +54,19 @@ export class LobbyComponent {
     this.teamColors.filter((c) => c.toLowerCase() !== this.otherTeamColor())
   );
 
+  readonly allTopicsSelected = computed(() => {
+    const r = this.game.room();
+    return Boolean(
+      r &&
+      r.availableTopics.length > 0 &&
+      r.availableTopics.every((t) => r.config.topics.includes(t.key))
+    );
+  });
+
+  readonly totalQuestionsCount = computed(() =>
+    (this.game.room()?.availableTopics ?? []).reduce((sum, t) => sum + t.questionCount, 0)
+  );
+
   readonly canStart = computed(() => {
     const r = this.game.room();
     if (!r) return false;
@@ -163,6 +176,14 @@ export class LobbyComponent {
     void this.kickPlayer(player);
   }
 
+  toggleAllTopics(): void {
+    const r = this.game.room();
+    if (!r || !this.game.isHost() || r.availableTopics.length === 0) return;
+    this.sound.playClick();
+    const next = this.allTopicsSelected() ? [] : r.availableTopics.map((t) => t.key);
+    this.game.updateConfig({ topics: next });
+  }
+
   toggleTopic(key: string): void {
     const r = this.game.room();
     if (!r || !this.game.isHost()) return;
@@ -173,26 +194,32 @@ export class LobbyComponent {
   }
 
   setQuestionCount(val: string | number): void {
+    this.sound.playClick();
     this.game.updateConfig({ questionCount: Number(val) });
   }
 
   setTimePerQuestion(val: string | number): void {
+    this.sound.playClick();
     this.game.updateConfig({ timePerQuestion: Number(val) });
   }
 
   setDifficulty(val: string): void {
+    this.sound.playClick();
     this.game.updateConfig({ difficulty: val as DifficultyFilter });
   }
 
   setAutoAdvance(val: boolean): void {
+    this.sound.playClick();
     this.game.updateConfig({ autoAdvance: val });
   }
 
   setLifelineFifty(val: boolean): void {
+    this.sound.playClick();
     this.game.updateConfig({ lifelineFifty: val });
   }
 
   setLifelineDouble(val: boolean): void {
+    this.sound.playClick();
     this.game.updateConfig({ lifelineDouble: val });
   }
 
