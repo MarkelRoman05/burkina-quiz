@@ -27,7 +27,7 @@
           [attr.aria-valuemax]="round.timePerQuestion"
           aria-label="Tiempo restante"
         >
-          <div class="timer-fill" [class.urgent]="urgent()" [style.width.%]="timerPercent()"></div>
+          <div class="timer-fill" [class.urgent]="urgent()" [style.transform]="'scaleX(' + timerRatio() + ')'"></div>
         </div>
 
         <div class="cue-header">

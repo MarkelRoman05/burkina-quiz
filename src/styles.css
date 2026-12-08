@@ -1093,9 +1093,12 @@ textarea::placeholder {
 }
 
 .timer-fill {
+  width: 100%;
   height: 100%;
   background: var(--lemon);
-  transition: width 0.14s linear, background-color 0.2s;
+  transform-origin: left center;
+  will-change: transform;
+  transition: background-color 0.2s;
 }
 
 .timer-fill.urgent {

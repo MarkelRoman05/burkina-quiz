@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ConfirmService } from '../../services/confirm.service';
 import { GameService } from '../../services/game.service';
 import { SoundService } from '../../services/sound.service';
@@ -21,51 +21,85 @@ export class GameComponent {
 
   readonly letters = ['A', 'B', 'C', 'D'];
   readonly secondsLeft = signal(0);
-  readonly timerPercent = signal(100);
+  readonly timerRatio = signal(1);
   readonly urgent = signal(false);
 
   private readonly activeRoundTimer = computed(() => {
-    const round = this.game.room()?.round;
-    if (!round) return null;
-    return `${round.index}:${round.startedAt}:${round.endsAt}:${round.timePerQuestion}`;
+    const room = this.game.room();
+    const round = room?.round;
+    if (!room || !round) return null;
+    return {
+      key: `${round.index}:${round.startedAt}:${round.endsAt}:${round.timePerQuestion}`,
+      endsAt: round.endsAt,
+      timePerQuestion: round.timePerQuestion,
+      serverNow: room.serverNow || Date.now()
+    };
   });
 
   private rafId: number | null = null;
+  private intervalId: ReturnType<typeof setInterval> | null = null;
   private lastTickSecond = -1;
   private lastRoundKey = '';
 
   constructor() {
-    effect(() => {
-      const key = this.activeRoundTimer();
-      const round = this.game.room()?.round;
+    effect((onCleanup) => {
+      const timer = this.activeRoundTimer();
       this.stopLoop();
-      if (!key || !round) {
-        this.lastRoundKey = '';
-        this.lastTickSecond = -1;
+      if (!timer) {
+        untracked(() => {
+          this.lastRoundKey = '';
+          this.lastTickSecond = -1;
+          this.secondsLeft.set(0);
+          this.timerRatio.set(0);
+          this.urgent.set(false);
+        });
         return;
       }
-      if (key !== this.lastRoundKey) {
-        this.lastRoundKey = key;
+
+      if (timer.key !== this.lastRoundKey) {
+        this.lastRoundKey = timer.key;
         this.lastTickSecond = -1;
       }
 
-      const totalMs = round.timePerQuestion * 1000;
-      const tick = () => {
-        const nowServer = Date.now() + this.game.clockOffsetMs();
-        const leftMs = Math.max(0, round.endsAt - nowServer);
+      const totalMs = Math.max(1, timer.timePerQuestion * 1000);
+      const remainingAtReceiptMs = Math.max(0, timer.endsAt - timer.serverNow);
+      const deadlineMono = performance.now() + remainingAtReceiptMs;
+
+      const update = (): number => {
+        const leftMs = Math.max(0, deadlineMono - performance.now());
         const secs = Math.ceil(leftMs / 1000);
         this.secondsLeft.set(secs);
-        this.timerPercent.set(Math.max(0, Math.min(100, (leftMs / totalMs) * 100)));
+        this.timerRatio.set(Math.max(0, Math.min(1, leftMs / totalMs)));
         this.urgent.set(leftMs <= 5000);
         if (secs <= 5 && secs >= 1 && secs !== this.lastTickSecond) {
           this.lastTickSecond = secs;
           this.sound.playTick();
         }
+        return leftMs;
+      };
+
+      const rafTick = () => {
+        const leftMs = update();
         if (leftMs > 0) {
-          this.rafId = requestAnimationFrame(tick);
+          this.rafId = requestAnimationFrame(rafTick);
+        } else {
+          this.stopLoop();
         }
       };
-      tick();
+
+      untracked(() => {
+        const initialLeft = update();
+        if (initialLeft > 0) {
+          this.rafId = requestAnimationFrame(rafTick);
+          this.intervalId = setInterval(() => {
+            if (update() <= 0) {
+              this.stopLoop();
+            }
+          }, 200);
+        }
+      });
+
+      onCleanup(() => this.stopLoop());
     });
 
     this.destroyRef.onDestroy(() => this.stopLoop());
@@ -75,6 +109,10 @@ export class GameComponent {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
+    }
+    if (this.intervalId !== null) {
+      clearInterval(this.intervalId);
+      this.intervalId = null;
     }
   }
 
