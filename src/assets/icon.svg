@@ -1,7 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="bf-flag-clip">
+      <rect x="0" y="0" width="54" height="34" rx="6"/>
+    </clipPath>
+  </defs>
   <rect width="128" height="128" rx="30" fill="#070a24"/>
   <rect x="12" y="12" width="104" height="104" rx="22" fill="#10164a" stroke="#2c38a6" stroke-width="4"/>
-  <circle cx="64" cy="64" r="36" fill="#ff6a55"/>
-  <path d="M52 50c0-7.5 5.4-13 13-13 7.8 0 13 4.8 13 11.8 0 5.6-3 9.1-8.1 12.1-3.3 1.9-4.5 3.6-4.5 7.1v2h-8.8v-2.7c0-6.2 2.4-9.5 7.2-12.3 3.4-2 5-3.8 5-6.6 0-2.8-2.1-4.6-5-4.6-3 0-5 2-5.2 6.2H52zm4.6 28.5h9.8v9.8h-9.8v-9.8z" fill="#03051a"/>
-  <rect x="18" y="18" width="42" height="18" rx="6" transform="rotate(-6 18 18)" fill="#ffe14d"/>
+  <circle cx="78" cy="79" r="34" fill="#ff6a55"/>
+  <path d="M67 66.5c0-6.8 4.8-10.8 11.2-10.8 6.4 0 11 3.8 11 9.8 0 5-3.4 7.7-7.4 10-2.6 1.5-3.8 3.2-3.8 6.2V84" fill="none" stroke="#03051a" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="78" cy="96.5" r="5.6" fill="#03051a"/>
+  <g transform="translate(15 15) rotate(-4)">
+    <g clip-path="url(#bf-flag-clip)">
+      <rect width="54" height="17" fill="#EF2B2D"/>
+      <rect y="17" width="54" height="17" fill="#009E49"/>
+      <polygon points="27,8.8 29.1,14.6 35.3,14.6 30.3,18.2 32.2,24 27,20.4 21.8,24 23.7,18.2 18.7,14.6 24.9,14.6" fill="#FCD116"/>
+    </g>
+    <rect x="0" y="0" width="54" height="34" rx="6" fill="none" stroke="#070a24" stroke-width="3.5"/>
+  </g>
 </svg>

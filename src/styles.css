@@ -259,6 +259,9 @@ label,
 }
 
 .h1-small {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-size: 20px;
   line-height: 1;
   padding: 4px 10px 3px;
@@ -268,6 +271,14 @@ label,
   transform: rotate(-3deg);
   transform-origin: left bottom;
   margin-left: 2px;
+}
+
+.bf-flag {
+  width: 22px;
+  height: 15px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(3, 5, 26, 0.28);
+  flex-shrink: 0;
 }
 
 .h1-big {
@@ -501,6 +512,23 @@ textarea::placeholder {
   font: 800 26px/1 var(--display);
   color: var(--ink);
   text-transform: uppercase;
+}
+
+.code-slot::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 11px;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.code-slot--filled::before,
+.code-slot:not(:empty)::before {
+  display: none;
 }
 
 .code-slot--filled {
