@@ -107,6 +107,11 @@
   </div>
 
   <p class="hint">Por equipos: 1v1, 2v2, 3v2 o como queráis. Sin registro.</p>
+  @if (showInstall()) {
+    <button class="btn ghost small install-btn" type="button" (click)="install()">
+      <bq-icon name="download" /> Instalar app en el navegador
+    </button>
+  }
   <p class="admin-link"><a routerLink="/admin/login">Panel Admin</a></p>
 </section>
 

@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { InstallPromptEvent, clearInstallPrompt, onInstallPrompt } from '../../pwa-install';
 import { GameService } from '../../services/game.service';
 import { SoundService } from '../../services/sound.service';
+import { ToastService } from '../../services/toast.service';
 import { IconComponent } from '../icon/icon.component';
 
 @Component({
@@ -15,10 +17,16 @@ import { IconComponent } from '../icon/icon.component';
 export class HomeComponent {
   readonly game = inject(GameService);
   readonly sound = inject(SoundService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly name = signal(this.game.name());
   readonly code = signal(this.game.pendingJoinCode());
   readonly codeFocused = signal(false);
+  readonly showInstall = signal(false);
+
+  private installPrompt: InstallPromptEvent | null = null;
+  private readonly isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
   private readonly helpDlg = viewChild<ElementRef<HTMLDialogElement>>('helpDlg');
   private readonly gamesDlg = viewChild<ElementRef<HTMLDialogElement>>('gamesDlg');
@@ -30,6 +38,39 @@ export class HomeComponent {
         this.code.set(pending);
       }
     });
+
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as { standalone?: boolean }).standalone === true;
+    if (!isStandalone) {
+      if (this.isIOS) this.showInstall.set(true);
+      const stopListening = onInstallPrompt((event) => {
+        this.installPrompt = event;
+        this.showInstall.set(true);
+      });
+      window.addEventListener('appinstalled', this.onAppInstalled);
+      this.destroyRef.onDestroy(() => {
+        stopListening();
+        window.removeEventListener('appinstalled', this.onAppInstalled);
+      });
+    }
+  }
+
+  private onAppInstalled = (): void => {
+    clearInstallPrompt();
+    this.showInstall.set(false);
+  };
+
+  install(): void {
+    this.sound.playClick();
+    if (this.installPrompt) {
+      void this.installPrompt.prompt();
+      this.installPrompt = null;
+      return;
+    }
+    if (this.isIOS) {
+      this.toast.notify('En Safari, pulsa Compartir y elige «Añadir a pantalla de inicio».', { tone: 'info' });
+    }
   }
 
   @HostListener('document:keydown.escape')

@@ -19,31 +19,70 @@
 
       <bq-scoreboard [room]="r" />
 
-      <div class="card">
-        <div class="timer-wrap">
-          <div class="timer-meta">
-            <span class="timer-answered">{{ r.answeredCount ?? 0 }}/{{ r.connectedCount ?? 0 }} han respondido</span>
+      <div class="card question-card" [class.question-card--urgent]="urgent()">
+        <div
+          class="timer-rail"
+          role="progressbar"
+          [attr.aria-valuenow]="secondsLeft()"
+          [attr.aria-valuemax]="round.timePerQuestion"
+          aria-label="Tiempo restante"
+        >
+          <div class="timer-fill" [class.urgent]="urgent()" [style.width.%]="timerPercent()"></div>
+        </div>
+
+        <div class="cue-header">
+          <div class="cue-tags">
+            <span class="topic-sticker">{{ round.topicLabel }}</span>
+            <span
+              class="diff-meter"
+              [class]="'diff-meter diff-meter--' + (round.difficulty || 'media')"
+              [attr.aria-label]="'Dificultad ' + difficultyLabel(round.difficulty)"
+            >
+              <span class="diff-bars" aria-hidden="true">
+                <i></i><i></i><i></i>
+              </span>
+              <span class="diff-text">{{ difficultyLabel(round.difficulty) }}</span>
+            </span>
+          </div>
+
+          <div class="cue-clock-block">
+            <span class="cue-answered" [title]="(r.answeredCount ?? 0) + ' de ' + (r.connectedCount ?? 0) + ' han respondido'">
+              {{ r.answeredCount ?? 0 }}/{{ r.connectedCount ?? 0 }}
+            </span>
             <span class="timer-countdown" [class.urgent]="urgent()" aria-live="off">{{ secondsLeft() }}s</span>
           </div>
-          <div class="timer-track">
-            <div
-              class="timer-fill"
-              [class.urgent]="urgent()"
-              [style.width.%]="timerPercent()"
-            ></div>
-          </div>
         </div>
 
-        <div class="question-meta">
-          <span class="topic-pill">{{ round.topicLabel }}</span>
-          <span class="diff-pill">Dificultad: {{ difficultyLabel(round.difficulty) }}</span>
-        </div>
+        <h2 class="question-text">{{ round.question }}</h2>
 
-        <p class="question-text">{{ round.question }}</p>
+        <div class="options-list" role="group" aria-label="Opciones de respuesta">
+          @for (opt of round.options; track $index) {
+            @let eliminated = isEliminated($index);
+            @let votes = teamVoteCount($index);
+            @let isSelected = r.myAnswer === $index;
+            <button
+              type="button"
+              class="option-btn"
+              [class.selected]="isSelected"
+              [class.eliminated]="eliminated"
+              [attr.aria-pressed]="isSelected"
+              [disabled]="eliminated"
+              (click)="game.answer($index)"
+            >
+              <span class="option-letter">{{ letters[$index] }}</span>
+              <span class="option-body">
+                <span class="option-label">{{ opt }}</span>
+                @if (votes > 0 && !eliminated) {
+                  <span class="option-votes">{{ votes }} {{ votes === 1 ? 'voto' : 'votos' }}</span>
+                }
+              </span>
+            </button>
+          }
+        </div>
 
         @if (r.lifelines; as life) {
           @if (r.config.lifelineFifty !== false || r.config.lifelineDouble !== false) {
-            <div class="lifelines-bar">
+            <div class="lifelines-bar" role="group" aria-label="Comodines del equipo">
               @if (r.config.lifelineFifty !== false) {
                 <button
                   type="button"
@@ -53,7 +92,7 @@
                   (click)="game.useLifeline('fifty')"
                 >
                   <bq-icon name="half" />
-                  <span>{{ life.eliminatedOptions.length > 0 ? '50/50 activo' : life.fiftyAvailable ? 'Comodín 50/50' : '50/50 usado' }}</span>
+                  <span>{{ life.eliminatedOptions.length > 0 ? '50/50 activo' : life.fiftyAvailable ? '50/50' : '50/50 usado' }}</span>
                 </button>
               }
               @if (r.config.lifelineDouble !== false) {
@@ -65,61 +104,41 @@
                   (click)="game.useLifeline('double')"
                 >
                   <bq-icon name="bolt" />
-                  <span>{{ life.doubleActive ? '¡x2 puntos activo!' : life.doubleAvailable ? 'Comodín x2 puntos' : 'x2 puntos usado' }}</span>
+                  <span>{{ life.doubleActive ? '×2 activo' : life.doubleAvailable ? '×2 puntos' : '×2 usado' }}</span>
                 </button>
               }
             </div>
           }
 
           @if (life.lastUsedBy; as used) {
-            <div class="lifeline-banner">
-              {{ used.type === 'fifty' ? used.name + ' activó 50/50 para tu equipo' : used.name + ' activó x2 puntos para tu equipo' }}
+            <div class="lifeline-banner" role="status">
+              <bq-icon [name]="used.type === 'fifty' ? 'half' : 'bolt'" />
+              <span>{{ used.type === 'fifty' ? used.name + ' activó 50/50 para tu equipo' : used.name + ' activó ×2 puntos para tu equipo' }}</span>
             </div>
           }
         }
 
-        <div class="options-list">
-          @for (opt of round.options; track $index) {
-            @let eliminated = isEliminated($index);
-            @let votes = teamVoteCount($index);
-            <button
-              type="button"
-              class="option-btn"
-              [class.selected]="r.myAnswer === $index"
-              [class.eliminated]="eliminated"
-              [disabled]="eliminated"
-              (click)="game.answer($index)"
-            >
-              <span class="option-main">
-                <span class="option-letter">{{ letters[$index] }}</span>
-                <span>{{ opt }}</span>
-              </span>
-              @if (votes > 0 && !eliminated) {
-                <span class="option-votes">{{ votes }} en tu equipo</span>
-              }
-            </button>
-          }
-        </div>
-
         @if ((r.teammatesAnswered?.length ?? 0) > 0) {
           <div class="teammate-votes-row">
             @for (tm of r.teammatesAnswered; track tm.id) {
-              <span class="teammate-pill">{{ tm.name }}: {{ letters[tm.optionIndex] }}</span>
+              <span class="teammate-pill">{{ tm.name }}: <strong>{{ letters[tm.optionIndex] }}</strong></span>
             }
           </div>
         }
 
         @if (r.myAnswer !== null && r.myAnswer !== undefined) {
-          <p class="info-banner">
+          <p class="vote-confirm">
             <bq-icon name="check" />
-            <span>Voto registrado. Puedes cambiarlo antes de que acabe el tiempo.</span>
+            <span>Voto fijado. Puedes cambiar de opción antes de que acabe el tiempo.</span>
           </p>
         }
 
         @if (game.isHost()) {
-          <button type="button" class="btn ghost small" (click)="game.next()">
-            Cerrar pregunta ahora
-          </button>
+          <div class="question-host-bar">
+            <button type="button" class="host-action-btn" (click)="game.next()">
+              Cerrar pregunta ahora
+            </button>
+          </div>
         }
       </div>
 

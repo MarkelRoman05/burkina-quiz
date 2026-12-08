@@ -19,12 +19,23 @@
 
       <bq-scoreboard [room]="r" />
 
-      <div class="card">
-        <div class="question-meta">
-          <span class="topic-pill">{{ r.round.topicLabel }}</span>
-          <span class="diff-pill">Dificultad: {{ difficultyLabel(r.round.difficulty) }}</span>
+      <div class="card reveal-card">
+        <div class="cue-header">
+          <div class="cue-tags">
+            <span class="topic-sticker">{{ r.round.topicLabel }}</span>
+            <span
+              class="diff-meter"
+              [class]="'diff-meter diff-meter--' + (r.round.difficulty || 'media')"
+              [attr.aria-label]="'Dificultad ' + difficultyLabel(r.round.difficulty)"
+            >
+              <span class="diff-bars" aria-hidden="true">
+                <i></i><i></i><i></i>
+              </span>
+              <span class="diff-text">{{ difficultyLabel(r.round.difficulty) }}</span>
+            </span>
+          </div>
         </div>
-        <p class="question-text">{{ r.round.question }}</p>
+        <h2 class="question-text">{{ r.round.question }}</h2>
 
         <div class="options-list">
           @for (opt of r.round.options; track $index) {
@@ -36,20 +47,20 @@
               [class.correct]="isCorrect"
               [class.wrong]="!isCorrect && (pickedA || pickedB)"
             >
-              <span class="option-main">
-                <span class="option-letter">{{ letters[$index] }}</span>
-                <span>{{ opt }}</span>
+              <span class="option-letter">{{ letters[$index] }}</span>
+              <span class="option-body">
+                <span class="option-label">{{ opt }}</span>
+                @if (pickedA || pickedB) {
+                  <span class="reveal-badges">
+                    @if (pickedA) {
+                      <span class="reveal-team-tag" [style.--team-color]="r.teams.A.color || '#ffe14d'">{{ r.teams.A.name }}</span>
+                    }
+                    @if (pickedB) {
+                      <span class="reveal-team-tag" [style.--team-color]="r.teams.B.color || '#ff6a55'">{{ r.teams.B.name }}</span>
+                    }
+                  </span>
+                }
               </span>
-              @if (pickedA || pickedB) {
-                <span class="reveal-badges">
-                  @if (pickedA) {
-                    <span class="badge">{{ r.teams.A.name }}</span>
-                  }
-                  @if (pickedB) {
-                    <span class="badge badge--B">{{ r.teams.B.name }}</span>
-                  }
-                </span>
-              }
             </div>
           }
         </div>

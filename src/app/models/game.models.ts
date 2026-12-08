@@ -42,7 +42,8 @@ export type IconName =
   | 'tag'
   | 'arrowRight'
   | 'more'
-  | 'swap';
+  | 'swap'
+  | 'download';
 
 export interface TeamState {
   id: TeamId;
