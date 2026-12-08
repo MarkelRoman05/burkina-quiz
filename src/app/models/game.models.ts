@@ -34,7 +34,13 @@ export type IconName =
   | 'flask'
   | 'book'
   | 'gamepad'
-  | 'half';
+  | 'half'
+  | 'list'
+  | 'clock'
+  | 'gauge'
+  | 'fastForward'
+  | 'tag'
+  | 'arrowRight';
 
 export interface TeamState {
   id: TeamId;

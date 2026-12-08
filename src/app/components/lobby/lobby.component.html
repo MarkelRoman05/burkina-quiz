@@ -1,273 +1,214 @@
 @if (game.room(); as r) {
-  <section class="view view--top">
-    <div class="game-topbar">
-      <span class="eyebrow">Sala de espera</span>
-      <div class="topbar-actions">
-        <button
-          class="btn ghost small"
-          type="button"
-          (click)="sound.toggleMute()"
-        >
-          <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
-          {{ sound.muted() ? 'Silencio' : 'Sonido' }}
+<section class="view view--top">
+  <div class="game-topbar">
+    <span class="eyebrow">Sala de espera</span>
+    <div class="topbar-actions">
+      <button class="btn ghost small" type="button" (click)="sound.toggleMute()">
+        <bq-icon [name]="sound.muted() ? 'soundOff' : 'soundOn'" />
+        {{ sound.muted() ? 'Silencio' : 'Sonido' }}
+      </button>
+      <button type="button" class="btn ghost small" (click)="leave()">
+        <bq-icon name="logout" /> Salir
+      </button>
+    </div>
+  </div>
+
+  <div class="card lobby-card">
+    <div class="code-box">
+      <div class="code-meta">
+        <span class="eyebrow">Código de sala</span>
+        <span class="code-value">{{ r.code }}</span>
+      </div>
+      <div class="code-actions">
+        <button type="button" class="btn primary small" (click)="copyCode()">
+          <bq-icon name="copy" /> Copiar
         </button>
-        <button type="button" class="btn ghost small" (click)="leave()">
-          <bq-icon name="logout" /> Salir
+        @if (canNativeShare) {
+        <button type="button" class="btn ghost small" aria-label="Compartir sala" (click)="shareCode()">
+          <bq-icon name="share" />
         </button>
+        }
       </div>
     </div>
 
-    <div class="card lobby-card">
-      <div class="code-box">
-        <div class="code-meta">
-          <span class="eyebrow">Código de sala</span>
-          <span class="code-value">{{ r.code }}</span>
-        </div>
-        <div class="code-actions">
-          <button type="button" class="btn primary small" (click)="copyCode()">
-            <bq-icon name="copy" /> Copiar
-          </button>
-          @if (canNativeShare) {
-            <button type="button" class="btn ghost small" aria-label="Compartir sala" (click)="shareCode()">
-              <bq-icon name="share" />
-            </button>
-          }
-        </div>
-      </div>
-
-      <div class="lobby-toolbar">
-        <span class="matchup-pill">{{ teamAPlayers().length }} vs {{ teamBPlayers().length }}</span>
-        @if (game.isHost()) {
-          <button type="button" class="btn ghost small" (click)="game.shuffleTeams()">
-            <bq-icon name="shuffle" /> Repartir al azar
-          </button>
-        } @else {
-          <span class="hint">Pulsa un equipo para cambiarte</span>
-        }
-      </div>
-
-      <div class="teams-grid">
-        @for (teamKey of ['A', 'B']; track teamKey) {
-          @let key = teamKey === 'A' ? 'A' : 'B';
-          @let team = r.teams[key];
-          @let players = key === 'A' ? teamAPlayers() : teamBPlayers();
-          @let otherKey = key === 'A' ? 'B' : 'A';
-          <div class="team-slab" [class.team-slab--A]="key === 'A'" [class.team-slab--B]="key === 'B'">
-            @if (game.isHost() && renamingTeam() === key) {
-              <form class="team-rename-form" (ngSubmit)="commitRename(key)">
-                <input
-                  type="text"
-                  class="team-rename-input"
-                  [(ngModel)]="renameDraft"
-                  name="renameDraft"
-                  maxlength="24"
-                  aria-label="Nuevo nombre del equipo"
-                  (keydown.escape)="renamingTeam.set(null)"
-                />
-                <button type="submit" class="mini-btn">OK</button>
-                <button
-                  type="button"
-                  class="mini-btn danger"
-                  aria-label="Cancelar renombrado"
-                  (click)="renamingTeam.set(null)"
-                >✕</button>
-              </form>
-            } @else {
-              <div class="team-head">
-                <div class="team-title-row">
-                  <span class="team-name">{{ team.name }}</span>
-                  @if (game.isHost()) {
-                    <button
-                      type="button"
-                      class="mini-btn"
-                      [attr.aria-label]="'Renombrar ' + team.name"
-                      (click)="startRename(key)"
-                    >
-                      <bq-icon name="edit" />
-                    </button>
-                  }
-                </div>
-                <span class="team-count">{{ players.length }}</span>
-              </div>
-            }
-
-            <div class="team-players">
-              @if (players.length === 0) {
-                <p class="hint">Sin jugadores</p>
-              } @else {
-                @for (p of players; track p.id) {
-                  <div class="player-chip" [class.me]="p.id === r.meId" [class.off]="!p.connected">
-                    <div class="player-left">
-                      <span class="dot" [class.off]="!p.connected"></span>
-                      <span class="player-name">{{ p.name }}</span>
-                      @if (p.isHost) {
-                        <span class="badge">Host</span>
-                      }
-                    </div>
-                    @if (game.isHost() && p.id !== r.meId) {
-                      <div class="player-actions">
-                        <button
-                          type="button"
-                          class="mini-btn"
-                          title="Cambiar de equipo"
-                          (click)="game.movePlayer(p.id, otherKey)"
-                        >⇄</button>
-                        <button
-                          type="button"
-                          class="mini-btn host-promote"
-                          title="Hacer anfitrión"
-                          [disabled]="!p.connected"
-                          (click)="promoteToHost(p)"
-                        ><bq-icon name="crown" /></button>
-                        <button
-                          type="button"
-                          class="mini-btn danger"
-                          title="Expulsar"
-                          (click)="kickPlayer(p)"
-                        >✕</button>
-                      </div>
-                    }
-                  </div>
-                }
-              }
-            </div>
-
-            @if (game.me()?.team !== key) {
-              <button type="button" class="btn ghost small full-width" (click)="game.switchTeam(key)">
-                Unirme a {{ team.name }}
-              </button>
-            } @else {
-              <span class="hint">Tu equipo</span>
-            }
-          </div>
-        }
-      </div>
-
-      <div class="lobby-section">
-        <span class="field-label">Temas de la partida</span>
-        <div class="topic-chips">
-          @for (topic of r.availableTopics; track topic.key) {
-            <button
-              type="button"
-              class="topic-chip"
-              [class.selected]="r.config.topics.includes(topic.key)"
-              [disabled]="!game.isHost()"
-              (click)="toggleTopic(topic.key)"
-            >
-              <bq-icon [name]="iconOf(topic.icon)" />
-              {{ topic.label }}
-              <span class="topic-count">({{ topic.questionCount }})</span>
-            </button>
-          }
-        </div>
-
-        <div class="config-row">
-          <label for="cfg-questions">Preguntas totales</label>
-          <select
-            id="cfg-questions"
-            name="questionCount"
-            [ngModel]="r.config.questionCount"
-            (ngModelChange)="setQuestionCount($event)"
-            [disabled]="!game.isHost()"
-          >
-            @for (n of [5, 10, 15, 20]; track n) {
-              <option [value]="n">{{ n }} preguntas</option>
-            }
-          </select>
-        </div>
-
-        <div class="config-row">
-          <label for="cfg-time">Tiempo por pregunta</label>
-          <select
-            id="cfg-time"
-            name="timePerQuestion"
-            [ngModel]="r.config.timePerQuestion"
-            (ngModelChange)="setTimePerQuestion($event)"
-            [disabled]="!game.isHost()"
-          >
-            @for (s of [15, 20, 30, 45]; track s) {
-              <option [value]="s">{{ s }} segundos</option>
-            }
-          </select>
-        </div>
-
-        <div class="config-row">
-          <label for="cfg-difficulty">Dificultad</label>
-          <select
-            id="cfg-difficulty"
-            name="difficulty"
-            [ngModel]="r.config.difficulty || 'todas'"
-            (ngModelChange)="setDifficulty($event)"
-            [disabled]="!game.isHost()"
-          >
-            <option value="todas">Todas</option>
-            <option value="facil">Fácil</option>
-            <option value="media">Media</option>
-            <option value="dificil">Difícil</option>
-          </select>
-        </div>
-
-        <label class="config-row">
-          <span>Avance automático en cada pregunta (6s)</span>
-          <span class="switch">
-            <input
-              type="checkbox"
-              [ngModel]="r.config.autoAdvance"
-              (ngModelChange)="setAutoAdvance($event)"
-              [disabled]="!game.isHost()"
-            />
-            <i aria-hidden="true"></i>
-          </span>
-        </label>
-
-        <label class="config-row">
-          <span class="config-label-icon"><bq-icon name="half" /> Comodín 50/50</span>
-          <span class="switch">
-            <input
-              type="checkbox"
-              [ngModel]="r.config.lifelineFifty !== false"
-              (ngModelChange)="setLifelineFifty($event)"
-              [disabled]="!game.isHost()"
-            />
-            <i aria-hidden="true"></i>
-          </span>
-        </label>
-
-        <label class="config-row">
-          <span class="config-label-icon"><bq-icon name="bolt" /> Comodín x2 puntos</span>
-          <span class="switch">
-            <input
-              type="checkbox"
-              [ngModel]="r.config.lifelineDouble !== false"
-              (ngModelChange)="setLifelineDouble($event)"
-              [disabled]="!game.isHost()"
-            />
-            <i aria-hidden="true"></i>
-          </span>
-        </label>
-      </div>
-
+    <div class="lobby-toolbar">
+      <span class="matchup-pill">{{ teamAPlayers().length }} vs {{ teamBPlayers().length }}</span>
       @if (game.isHost()) {
-        <button
-          type="button"
-          class="btn primary big"
-          [disabled]="!canStart()"
-          (click)="game.startGame()"
-        >
-          <bq-icon name="play" /> Empezar partida
-        </button>
-        @if (!canStart()) {
-          <p class="info-banner info-banner--warning">
-            <bq-icon name="alert" />
-            <span>{{ startHint() }}</span>
-          </p>
-        }
+      <button type="button" class="btn ghost small" (click)="game.shuffleTeams()">
+        <bq-icon name="shuffle" /> Repartir al azar
+      </button>
       } @else {
-        <p class="info-banner">
-          <bq-icon name="info" />
-          <span>Esperando a que el anfitrión inicie la partida…</span>
-        </p>
+      <span class="hint">Pulsa un equipo para cambiarte</span>
       }
     </div>
-  </section>
+
+    <div class="teams-grid">
+      @for (teamKey of ['A', 'B']; track teamKey) {
+      @let key = teamKey === 'A' ? 'A' : 'B';
+      @let team = r.teams[key];
+      @let players = key === 'A' ? teamAPlayers() : teamBPlayers();
+      @let otherKey = key === 'A' ? 'B' : 'A';
+      <div class="team-slab" [class.team-slab--A]="key === 'A'" [class.team-slab--B]="key === 'B'">
+        @if (game.isHost() && renamingTeam() === key) {
+        <form class="team-rename-form" (ngSubmit)="commitRename(key)">
+          <input type="text" class="team-rename-input" [(ngModel)]="renameDraft" name="renameDraft" maxlength="24"
+            aria-label="Nuevo nombre del equipo" (keydown.escape)="renamingTeam.set(null)" />
+          <button type="submit" class="mini-btn">OK</button>
+          <button type="button" class="mini-btn danger" aria-label="Cancelar renombrado"
+            (click)="renamingTeam.set(null)">✕</button>
+        </form>
+        } @else {
+        <div class="team-head">
+          <div class="team-title-row">
+            <span class="team-name">{{ team.name }}</span>
+            @if (game.isHost()) {
+            <button type="button" class="mini-btn" [attr.aria-label]="'Renombrar ' + team.name"
+              (click)="startRename(key)">
+              <bq-icon name="edit" />
+            </button>
+            }
+          </div>
+          <span class="team-count">{{ players.length }}</span>
+        </div>
+        }
+
+        <div class="team-players">
+          @if (players.length === 0) {
+          <p class="hint">Sin jugadores</p>
+          } @else {
+          @for (p of players; track p.id) {
+          <div class="player-chip" [class.me]="p.id === r.meId" [class.off]="!p.connected">
+            <div class="player-left">
+              <span class="dot" [class.off]="!p.connected"></span>
+              <span class="player-name">{{ p.name }}</span>
+              @if (p.isHost) {
+              <span class="badge">Host</span>
+              }
+            </div>
+            @if (game.isHost() && p.id !== r.meId) {
+            <div class="player-actions">
+              <button type="button" class="mini-btn" title="Cambiar de equipo"
+                (click)="game.movePlayer(p.id, otherKey)">⇄</button>
+              <button type="button" class="mini-btn host-promote" title="Hacer anfitrión" [disabled]="!p.connected"
+                (click)="promoteToHost(p)"><bq-icon name="crown" /></button>
+              <button type="button" class="mini-btn danger" title="Expulsar" (click)="kickPlayer(p)">✕</button>
+            </div>
+            }
+          </div>
+          }
+          }
+        </div>
+
+        @if (game.me()?.team !== key) {
+        <button type="button" class="btn ghost small full-width" (click)="game.switchTeam(key)">
+          Unirme a {{ team.name }}
+        </button>
+        } @else {
+        <span class="hint">Tu equipo</span>
+        }
+      </div>
+      }
+    </div>
+
+    <div class="lobby-section">
+      <span class="field-label config-label-icon"><bq-icon name="tag" /> Temas de la partida</span>
+      <div class="topic-chips">
+        @for (topic of r.availableTopics; track topic.key) {
+        <button type="button" class="topic-chip" [class.selected]="r.config.topics.includes(topic.key)" role="checkbox"
+          [attr.aria-checked]="r.config.topics.includes(topic.key)" [disabled]="!game.isHost()"
+          (click)="toggleTopic(topic.key)">
+          <span class="topic-check" aria-hidden="true">
+            @if (r.config.topics.includes(topic.key)) {
+            <svg viewBox="0 0 12 12" width="10" height="10">
+              <path d="M2 6.5l2.6 2.6L10 3.4" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            }
+          </span>
+          <bq-icon [name]="iconOf(topic.icon)" />
+          {{ topic.label }}
+          <span class="topic-count">({{ topic.questionCount }})</span>
+        </button>
+        }
+      </div>
+
+      <div class="config-row">
+        <label for="cfg-questions" class="config-label-icon"><bq-icon name="list" /> Preguntas totales</label>
+        <select id="cfg-questions" name="questionCount" [ngModel]="r.config.questionCount"
+          (ngModelChange)="setQuestionCount($event)" [disabled]="!game.isHost()">
+          @for (n of [5, 10, 15, 20]; track n) {
+          <option [value]="n">{{ n }} preguntas</option>
+          }
+        </select>
+      </div>
+
+      <div class="config-row">
+        <label for="cfg-time" class="config-label-icon"><bq-icon name="clock" /> Tiempo por pregunta</label>
+        <select id="cfg-time" name="timePerQuestion" [ngModel]="r.config.timePerQuestion"
+          (ngModelChange)="setTimePerQuestion($event)" [disabled]="!game.isHost()">
+          @for (s of [15, 20, 30, 45]; track s) {
+          <option [value]="s">{{ s }} segundos</option>
+          }
+        </select>
+      </div>
+
+      <div class="config-row">
+        <label for="cfg-difficulty" class="config-label-icon"><bq-icon name="gauge" /> Dificultad</label>
+        <select id="cfg-difficulty" name="difficulty" [ngModel]="r.config.difficulty || 'todas'"
+          (ngModelChange)="setDifficulty($event)" [disabled]="!game.isHost()">
+          <option value="todas">Todas</option>
+          <option value="facil">Fácil</option>
+          <option value="media">Media</option>
+          <option value="dificil">Difícil</option>
+        </select>
+      </div>
+
+      <label class="config-row">
+        <span class="config-label-icon"><bq-icon name="fastForward" /> Avance automático en cada pregunta (6s)</span>
+        <span class="switch">
+          <input type="checkbox" [ngModel]="r.config.autoAdvance" (ngModelChange)="setAutoAdvance($event)"
+            [disabled]="!game.isHost()" />
+          <i aria-hidden="true"></i>
+        </span>
+      </label>
+
+      <label class="config-row">
+        <span class="config-label-icon"><bq-icon name="half" /> Comodín 50/50</span>
+        <span class="switch">
+          <input type="checkbox" [ngModel]="r.config.lifelineFifty !== false" (ngModelChange)="setLifelineFifty($event)"
+            [disabled]="!game.isHost()" />
+          <i aria-hidden="true"></i>
+        </span>
+      </label>
+
+      <label class="config-row">
+        <span class="config-label-icon"><bq-icon name="bolt" /> Comodín x2 puntos</span>
+        <span class="switch">
+          <input type="checkbox" [ngModel]="r.config.lifelineDouble !== false"
+            (ngModelChange)="setLifelineDouble($event)" [disabled]="!game.isHost()" />
+          <i aria-hidden="true"></i>
+        </span>
+      </label>
+    </div>
+
+    @if (game.isHost()) {
+    <button type="button" class="btn primary big" [class.is-loading]="game.busy()"
+      [disabled]="!canStart() || game.busy()" (click)="game.startGame()">
+      @if (game.busy()) { <span class="spinner" aria-hidden="true"></span> Preparando… } @else { <bq-icon name="play" />
+      Empezar partida }
+    </button>
+    @if (!canStart()) {
+    <p class="info-banner info-banner--warning">
+      <bq-icon name="alert" />
+      <span>{{ startHint() }}</span>
+    </p>
+    }
+    } @else {
+    <p class="info-banner">
+      <bq-icon name="info" />
+      <span>Esperando a que el anfitrión inicie la partida…</span>
+    </p>
+    }
+  </div>
+</section>
 }

@@ -19,6 +19,10 @@
     </div>
   </div>
 
+  @if (!game.connected()) {
+    <p class="conn-chip" role="status"><span class="spinner spinner--sm" aria-hidden="true"></span> Conectando con el servidor…</p>
+  }
+
   <header class="hero">
     <div class="logo"><bq-icon name="bolt" /></div>
     <h1>
@@ -50,8 +54,8 @@
       </div>
     </div>
 
-    <button class="btn primary big" type="button" (click)="create()">
-      <bq-icon name="play" /> Crear sala
+    <button class="btn primary big" type="button" [class.is-loading]="game.busy()" [disabled]="game.busy()" (click)="create()">
+      @if (game.busy()) { <span class="spinner" aria-hidden="true"></span> Creando… } @else { <bq-icon name="play" /> Crear sala }
     </button>
 
     <div class="divider"><span>o únete con un código</span></div>
@@ -89,8 +93,8 @@
           (keydown.enter)="join()"
         />
       </div>
-      <button class="btn secondary full-width" type="button" (click)="join()">
-        <bq-icon name="logout" /> Unirse
+      <button class="btn secondary full-width" type="button" [class.is-loading]="game.busy()" [disabled]="game.busy()" (click)="join()">
+        @if (game.busy()) { <span class="spinner" aria-hidden="true"></span> Uniéndose… } @else { <bq-icon name="logout" /> Unirse }
       </button>
     </div>
   </div>

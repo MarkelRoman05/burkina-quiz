@@ -130,6 +130,31 @@ import { IconName } from '../../models/game.models';
           <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.1" />
           <path d="M12 3a9 9 0 0 0 0 18V3Z" fill="currentColor" />
         }
+        @case ('list') {
+          <path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          <circle cx="4.5" cy="6" r="1.2" fill="currentColor" />
+          <circle cx="4.5" cy="12" r="1.2" fill="currentColor" />
+          <circle cx="4.5" cy="18" r="1.2" fill="currentColor" />
+        }
+        @case ('clock') {
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.1" />
+          <path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+        }
+        @case ('gauge') {
+          <path d="M5 17a8 8 0 1 1 14 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
+          <path d="m12 14 4-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          <circle cx="12" cy="14" r="1.5" fill="currentColor" />
+        }
+        @case ('fastForward') {
+          <path fill="currentColor" d="M4 6.5v11l7.5-5.5L4 6.5zm9 0v11l7.5-5.5L13 6.5z" />
+        }
+        @case ('tag') {
+          <path d="M12.5 3H5a2 2 0 0 0-2 2v7.5l8.3 8.3a2 2 0 0 0 2.8 0l6.7-6.7a2 2 0 0 0 0-2.8L12.5 3Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" />
+          <circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" />
+        }
+        @case ('arrowRight') {
+          <path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+        }
         @default {
           <path fill="currentColor" d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5-4.8-4.6 6.6-.9L12 2.5z" />
         }

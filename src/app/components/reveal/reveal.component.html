@@ -99,6 +99,7 @@
 
         @if (game.isHost()) {
           <button type="button" class="btn primary big" (click)="game.next()">
+            <bq-icon [name]="rev.isLastQuestion ? 'trophy' : 'arrowRight'" />
             {{ rev.isLastQuestion ? 'Ver resultados finales' : 'Siguiente pregunta' }}
           </button>
         } @else if (autoSecondsLeft() === null) {

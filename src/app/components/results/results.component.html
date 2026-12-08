@@ -20,7 +20,10 @@
       <bq-scoreboard [room]="r" />
 
       <div class="card">
-        <div class="podium-banner">
+        <div class="podium-banner" [class.win-A]="summary.winner === 'A'" [class.win-B]="summary.winner === 'B'" [class.win-tie]="summary.winner === 'tie'">
+          <div class="confetti" aria-hidden="true">
+            @for (c of confetti; track c) { <i [style.--i]="c"></i> }
+          </div>
           <bq-icon name="trophy" class="podium-icon" />
           <div class="podium-title">{{ winnerText() }}</div>
           @if (summary.mvp; as mvp) {
@@ -31,14 +34,16 @@
         </div>
 
         <div class="team-stats-grid">
-          <div class="team-stat-box">
+          <div class="team-stat-box team-stat-box--A" [class.is-winner]="summary.winner === 'A'">
             <span class="eyebrow">{{ r.teams.A.name }}</span>
             <strong>{{ accuracyA() }}% precisión ({{ r.teams.A.correctCount }}/{{ summary.totalQuestions }})</strong>
+            <span class="acc-bar"><i [style.--w]="accuracyA() / 100"></i></span>
             <span class="hint hint--left">Mejor racha: {{ r.teams.A.bestStreak }}</span>
           </div>
-          <div class="team-stat-box">
+          <div class="team-stat-box team-stat-box--B" [class.is-winner]="summary.winner === 'B'">
             <span class="eyebrow">{{ r.teams.B.name }}</span>
             <strong>{{ accuracyB() }}% precisión ({{ r.teams.B.correctCount }}/{{ summary.totalQuestions }})</strong>
+            <span class="acc-bar"><i [style.--w]="accuracyB() / 100"></i></span>
             <span class="hint hint--left">Mejor racha: {{ r.teams.B.bestStreak }}</span>
           </div>
         </div>
@@ -46,8 +51,11 @@
         <div class="ranking-list">
           <span class="field-label">Aciertos individuales</span>
           @for (p of summary.ranking; track p.id; let i = $index) {
-            <div class="ranking-row">
-              <span>{{ i + 1 }}. {{ p.name }} ({{ r.teams[p.team].name }})</span>
+            <div class="ranking-row" [class.ranking-row--A]="p.team === 'A'" [class.ranking-row--B]="p.team === 'B'" [style.animation-delay]="(i * 0.06) + 's'">
+              <span class="rank-name">
+                <span class="rank-pos" [class.gold]="i === 0" [class.silver]="i === 1" [class.bronze]="i === 2">{{ i + 1 }}</span>
+                <span class="rank-text">{{ p.name }}<small>{{ r.teams[p.team].name }}</small></span>
+              </span>
               <span class="ranking-score">{{ p.correctAnswers }}/{{ summary.totalQuestions }}</span>
             </div>
           }

@@ -18,6 +18,8 @@ export class ResultsComponent {
   readonly sound = inject(SoundService);
   private readonly confirm = inject(ConfirmService);
 
+  readonly confetti = Array.from({ length: 14 }, (_, i) => i);
+
   readonly winnerText = computed(() => {
     const r = this.game.room();
     const s = r?.summary;

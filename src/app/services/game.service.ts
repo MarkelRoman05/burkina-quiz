@@ -24,6 +24,9 @@ export class GameService {
   readonly name = signal<string>(localStorage.getItem(NAME_KEY) || '');
   readonly pendingJoinCode = signal<string>('');
   readonly reconnecting = signal<boolean>(false);
+  readonly busy = signal<boolean>(false);
+  readonly connected = signal<boolean>(false);
+  readonly reconnectAttempt = signal<number>(0);
   readonly clockOffsetMs = signal<number>(0);
 
   readonly phase = computed<GamePhase>(() => this.room()?.phase ?? 'home');
@@ -55,12 +58,17 @@ export class GameService {
 
     this.socket = io({ transports: ['websocket', 'polling'] });
 
+    this.socket.io.on('reconnect_attempt', (n: number) => this.reconnectAttempt.set(n));
+
     this.socket.on('connect', () => {
+      this.connected.set(true);
+      this.reconnectAttempt.set(0);
       this.reconnecting.set(false);
       this.tryRejoinFromUrlOrSession();
     });
 
     this.socket.on('disconnect', () => {
+      this.connected.set(false);
       if (this.room()) {
         this.reconnecting.set(true);
       }
@@ -111,6 +119,12 @@ export class GameService {
         window.location.hash = '#/';
       }
     });
+  }
+
+  /** Marks a request in flight; auto-clears so a lost ack never locks the UI. */
+  private beginBusy(): void {
+    this.busy.set(true);
+    setTimeout(() => this.busy.set(false), 8000);
   }
 
   private saveSession(code: string, playerId: string): void {
@@ -179,7 +193,9 @@ export class GameService {
     this.sound.playClick();
     this.name.set(clean);
     localStorage.setItem(NAME_KEY, clean);
+    this.beginBusy();
     this.socket.emit('room:create', { name: clean }, (res: AckRes) => {
+      this.busy.set(false);
       if (res?.error) {
         this.toast.notify(res.error, { tone: 'error' });
         return;
@@ -204,7 +220,9 @@ export class GameService {
     this.sound.playClick();
     this.name.set(cleanName);
     localStorage.setItem(NAME_KEY, cleanName);
+    this.beginBusy();
     this.socket.emit('room:join', { code: cleanCode, name: cleanName }, (res: AckRes) => {
+      this.busy.set(false);
       if (res?.error) {
         this.toast.notify(res.error, { tone: 'error' });
         return;
@@ -278,7 +296,9 @@ export class GameService {
 
   startGame(): void {
     this.sound.playClick();
+    this.beginBusy();
     this.socket.emit('game:start', {}, (res: AckRes) => {
+      this.busy.set(false);
       if (res?.error) this.toast.notify(res.error, { tone: 'error' });
     });
   }

@@ -38,8 +38,8 @@ export class LobbyComponent {
   readonly startHint = computed(() => {
     const r = this.game.room();
     if (!r) return '';
-    if (r.config.topics.length === 0) return 'Selecciona al menos un tema para empezar.';
-    return 'Necesitas al menos 1 jugador conectado en cada equipo (1v1, 2v2, 3v2...).';
+    if (r.config.topics.length === 0) return 'Selecciona al menos un tema para empezar';
+    return 'Necesitas al menos un jugador conectado en cada equipo';
   });
 
   iconOf(icon: string): IconName {
@@ -99,7 +99,7 @@ export class LobbyComponent {
     if (!code) return;
     try {
       await navigator.clipboard.writeText(code);
-      this.toast.notify(`Código ${code} copiado.`, { tone: 'success' });
+      this.toast.notify(`Código de sala copiado`, { tone: 'success' });
     } catch {
       this.toast.notify(`Código de sala: ${code}`, { tone: 'info' });
     }
@@ -127,7 +127,7 @@ export class LobbyComponent {
   async promoteToHost(player: PlayerState): Promise<void> {
     const ok = await this.confirm.ask({
       title: 'Ceder rol de anfitrión',
-      message: `¿Quieres hacer anfitrión a ${player.name}? Pasarás a ser un jugador normal.`,
+      message: `¿Quieres hacer anfitrión a ${player.name}?`,
       okText: 'Hacer anfitrión'
     });
     if (ok) this.game.transferHost(player.id);

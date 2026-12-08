@@ -575,12 +575,12 @@ function createRoom(hostName) {
     lastActivityAt: Date.now(),
     emptySince: null,
     teams: {
-      A: { id: 'A', name: 'Equipo Amarillo', score: 0, streak: 0, bestStreak: 0, correctCount: 0 },
-      B: { id: 'B', name: 'Equipo Rojo', score: 0, streak: 0, bestStreak: 0, correctCount: 0 }
+      A: { id: 'A', name: 'Equipo amarillo', score: 0, streak: 0, bestStreak: 0, correctCount: 0 },
+      B: { id: 'B', name: 'Equipo rojo', score: 0, streak: 0, bestStreak: 0, correctCount: 0 }
     },
     players: new Map(),
     config: {
-      topics: publicTopics.length ? publicTopics : ['futbol', 'cultura_general', 'politica'],
+      topics: [],
       questionCount: 10,
       timePerQuestion: 20,
       difficulty: 'todas',
