@@ -2444,7 +2444,9 @@ dialog::backdrop {
 }
 .topic-chip bq-icon { font-size: 13px; }
 .topic-chip .topic-count { font-size: 10.5px; }
-.topic-chip:not(:disabled):hover { transform: translateY(-1px); border-color: var(--lemon); }
+@media (hover: hover) {
+  .topic-chip:not(:disabled):hover { transform: translateY(-1px); border-color: var(--lemon); }
+}
 .topic-chip:not(.selected):not(:disabled):active { transform: scale(0.97); }
 .topic-chip:not(.selected) { opacity: 0.8; }
 .topic-chip.selected { box-shadow: 0 2px 0 var(--lemon-deep); }
@@ -2665,7 +2667,7 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 9px 10px;
+  padding: 6px 8px;
   background: var(--team-color);
   color: var(--deep);
   border-bottom: 0;
@@ -2682,18 +2684,18 @@ dialog::backdrop {
 .team-slab .team-name {
   color: var(--deep);
   font-family: var(--display);
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 900;
-  line-height: 1;
-  letter-spacing: 0.4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.05;
+  letter-spacing: 0.3px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .team-edit-btn {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border-radius: 6px;
   display: grid;
@@ -2713,9 +2715,9 @@ dialog::backdrop {
 
 .team-count {
   flex: none;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
   border-radius: 6px;
   display: inline-grid;
   place-items: center;
@@ -2723,7 +2725,7 @@ dialog::backdrop {
   color: var(--team-color);
   border: 0;
   font-family: var(--display);
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 900;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -2761,7 +2763,8 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 7px 9px;
+  min-height: 30px;
+  padding: 3px 8px;
   border-radius: 9px;
   background: var(--panel);
   border: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
@@ -2796,7 +2799,7 @@ dialog::backdrop {
 }
 
 .player-name {
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1.2;
   overflow: hidden;
@@ -2815,14 +2818,14 @@ dialog::backdrop {
 .team-join-btn {
   margin-top: auto;
   width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 26px;
+  padding: 3px 8px;
   border-radius: 9px;
   border: 1.5px dashed var(--team-color);
   background: transparent;
   color: var(--team-color);
   font-family: var(--display);
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 900;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -2924,10 +2927,12 @@ dialog::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
-.lobby-section .topic-chip:not(:disabled):hover {
-  border-color: var(--lemon);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 0 #020312;
+@media (hover: hover) {
+  .lobby-section .topic-chip:not(:disabled):hover {
+    border-color: var(--lemon);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 0 #020312;
+ }
 }
 
 .lobby-section .topic-chip:not(:disabled):active {
@@ -3005,10 +3010,20 @@ dialog::backdrop {
   box-shadow: 0 2px 0 var(--lemon-deep);
 }
 
+.seg-group--diff .seg-btn--todas {
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  border: 1.5px solid var(--lemon);
+  color: var(--lemon);
+}
+
 .seg-btn--todas.active {
-  background: var(--ink);
+  background: var(--lemon);
   color: var(--deep);
-  box-shadow: 0 2px 0 #7b84b8;
+  box-shadow: 0 2px 0 var(--lemon-deep);
 }
 
 .seg-btn--facil.active {
@@ -3211,8 +3226,8 @@ dialog::backdrop {
 
 /* Menú de opciones por jugador (host) */
 .player-menu-btn {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   display: grid;
   place-items: center;
