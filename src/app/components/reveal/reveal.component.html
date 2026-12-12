@@ -76,17 +76,25 @@
 
         <div class="reveal-teams">
           @for (entry of [{ key: 'A', team: r.teams.A, out: rev.teamA }, { key: 'B', team: r.teams.B, out: rev.teamB }]; track entry.key) {
-            <div class="reveal-team-card">
-              <span class="eyebrow">{{ entry.team.name }}</span>
+            <div
+              class="reveal-team-card"
+              [class.is-correct]="entry.out.correct"
+              [class.is-mine]="myTeam() === entry.key"
+              [style.--team-color]="entry.team.color || (entry.key === 'A' ? '#ffe14d' : '#ff6a55')"
+            >
+              <span class="reveal-tab">{{ entry.team.name }}</span>
               <span class="reveal-delta" [class.ok]="entry.out.correct" [class.miss]="!entry.out.correct">
                 {{ entry.out.correct ? '+' + entry.out.points + ' pts' : '0 pts' }}
                 @if (entry.out.doubleUsed) {
                   <span class="double-pill">x2</span>
                 }
               </span>
-              <span class="hint hint--left">{{ choiceLabel(entry.out) }}</span>
+              <span class="reveal-choice">
+                {{ entry.out.choice === null ? 'Sin respuesta' : 'Respuesta: ' }}
+                <span class="reveal-choice-key">{{ entry.out.choice === null ? '–' : letters[entry.out.choice] }}</span>
+              </span>
               @if (bonusText(entry.out)) {
-                <span class="score-streak">{{ bonusText(entry.out) }}</span>
+                <span class="reveal-bonus">{{ bonusText(entry.out) }}</span>
               }
               @if (entry.out.members.length > 0) {
                 <div class="reveal-members">

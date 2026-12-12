@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { TeamRevealOutcome } from '../../models/game.models';
 import { ConfirmService } from '../../services/confirm.service';
 import { GameService } from '../../services/game.service';
@@ -19,6 +19,11 @@ export class RevealComponent {
   readonly sound = inject(SoundService);
   private readonly confirm = inject(ConfirmService);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly myTeam = computed(() => {
+    const r = this.game.room();
+    return r?.players.find((p) => p.id === r.meId)?.team ?? null;
+  });
 
   readonly letters = ['A', 'B', 'C', 'D'];
   readonly autoSecondsLeft = signal<number | null>(null);
@@ -64,7 +69,7 @@ export class RevealComponent {
 
   bonusText(outcome: TeamRevealOutcome): string {
     const parts: string[] = [];
-    if (outcome.speedBonus > 0) parts.push(`+${outcome.speedBonus} vel.`);
+    if (outcome.speedBonus > 0) parts.push(`+${outcome.speedBonus} velocidad`);
     if (outcome.streakBonus > 0) parts.push(`+${outcome.streakBonus} racha`);
     return parts.join(' · ');
   }
