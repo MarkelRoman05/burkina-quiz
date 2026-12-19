@@ -16,8 +16,15 @@ export class AdminService {
 
   private csrfToken = '';
 
+  private redirectToSso(): void {
+    this.isAuthenticated.set(false);
+    this.csrfToken = '';
+    window.location.href = '/api/admin/sso';
+  }
+
   private async apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
     const headers: Record<string, string> = {
+      Accept: 'application/json',
       'Content-Type': 'application/json',
       ...((options.headers as Record<string, string>) || {})
     };
@@ -26,9 +33,14 @@ export class AdminService {
     }
     const res = await fetch(url, {
       credentials: 'same-origin',
+      redirect: 'manual',
       ...options,
       headers
     });
+    if (res.type === 'opaqueredirect' || res.status === 401) {
+      this.redirectToSso();
+      throw new Error('SSO requerido');
+    }
     const data = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (!res.ok) {
       throw new Error(data.error || `Error ${res.status}`);
@@ -48,6 +60,9 @@ export class AdminService {
       this.isAuthenticated.set(Boolean(data.authenticated));
       this.username.set(data.username || '');
       this.csrfToken = data.csrfToken || '';
+      if (!this.isAuthenticated()) {
+        this.redirectToSso();
+      }
       return this.isAuthenticated();
     } catch {
       this.checked.set(true);
@@ -56,6 +71,10 @@ export class AdminService {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  startSsoLogin(): void {
+    this.redirectToSso();
   }
 
   async login(username: string, password: string): Promise<boolean> {
@@ -83,18 +102,34 @@ export class AdminService {
   }
 
   async logout(): Promise<void> {
+    let logoutUrl = `https://sso.markel05.me/logout?rd=${encodeURIComponent(window.location.origin + '/')}`;
     try {
-      await this.apiFetch('/api/admin/logout', { method: 'POST', body: '{}' });
+      const res = await fetch('/api/admin/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          ...(this.csrfToken ? { 'X-CSRF-Token': this.csrfToken } : {})
+        },
+        body: '{}'
+      });
+      if (res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { logoutUrl?: string };
+        if (typeof data.logoutUrl === 'string' && data.logoutUrl.startsWith('https://sso.markel05.me/')) {
+          logoutUrl = data.logoutUrl;
+        }
+      }
     } catch {
       // ignore
     }
+    this.checked.set(false);
     this.isAuthenticated.set(false);
     this.username.set('');
     this.csrfToken = '';
     this.topics.set([]);
     this.rooms.set([]);
-    window.location.hash = '#/';
-    window.location.reload();
+    window.location.href = logoutUrl;
   }
 
   async loadTopics(): Promise<void> {
