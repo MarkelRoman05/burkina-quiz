@@ -719,7 +719,14 @@ function ensureHost(room) {
   }
 }
 
+const START_COUNTDOWN_MS = Number(process.env.START_COUNTDOWN_MS) >= 0 ? Number(process.env.START_COUNTDOWN_MS) : 3000;
+let startCountdownMs = START_COUNTDOWN_MS;
+
 function clearQuestionTimer(room) {
+  if (room.game && room.game.countdownTimer) {
+    clearTimeout(room.game.countdownTimer);
+    room.game.countdownTimer = null;
+  }
   if (room.game && room.game.timer) {
     clearTimeout(room.game.timer);
     room.game.timer = null;
@@ -770,6 +777,11 @@ function buildStateForPlayer(room, playerId) {
     availableTopics: getPublicTopics(),
     serverNow: Date.now()
   };
+
+  if (room.game && room.phase === 'countdown') {
+    state.countdownEndsAt = room.game.countdownEndsAt || null;
+    state.countdownTotal = room.game.questions.length;
+  }
 
   if (room.game && (room.phase === 'question' || room.phase === 'reveal')) {
     const q = room.game.questions[room.game.currentIndex];
@@ -958,6 +970,8 @@ function startGame(room) {
   room.game = {
     questions: selectedQuestions,
     currentIndex: 0,
+    countdownEndsAt: null,
+    countdownTimer: null,
     questionStartedAt: 0,
     questionEndsAt: 0,
     revealEndsAt: null,
@@ -976,7 +990,18 @@ function startGame(room) {
     history: []
   };
 
-  launchCurrentQuestion(room);
+  if (startCountdownMs > 0) {
+    room.phase = 'countdown';
+    room.game.countdownEndsAt = Date.now() + startCountdownMs;
+    room.game.countdownTimer = setTimeout(() => {
+      if (room.phase === 'countdown' && room.game) {
+        launchCurrentQuestion(room);
+      }
+    }, startCountdownMs);
+    broadcastRoomState(room);
+  } else {
+    launchCurrentQuestion(room);
+  }
   if (notice) {
     emitRoomNotice(room, notice);
   }
@@ -1562,6 +1587,14 @@ io.on('connection', (socket) => {
     }
     if (room.phase !== 'reveal') return cb({ error: 'Estado inválido.' });
 
+    const host = room.players.get(room.hostId);
+    const isLast = room.game.currentIndex >= room.game.questions.length - 1;
+    io.to(room.code).emit('room:transition', {
+      kind: isLast ? 'results' : 'next-question',
+      by: host ? host.name : 'Anfitrión',
+      nextNumber: isLast ? null : room.game.currentIndex + 2,
+      total: room.game.questions.length
+    });
     advanceAfterReveal(room);
     cb({ ok: true });
   });
@@ -1658,4 +1691,18 @@ if (require.main === module) {
   process.on('SIGTERM', shutdown);
 }
 
-module.exports = { app, server, io, rooms, hashPassword, initTopicStore, setTopicsForTest, closePool: db.closePool };
+function setCountdownMsForTest(ms) {
+  startCountdownMs = Math.max(0, Number(ms) || 0);
+}
+
+module.exports = {
+  app,
+  server,
+  io,
+  rooms,
+  hashPassword,
+  initTopicStore,
+  setTopicsForTest,
+  setCountdownMsForTest,
+  closePool: db.closePool
+};

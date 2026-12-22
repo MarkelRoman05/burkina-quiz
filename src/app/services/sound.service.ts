@@ -52,6 +52,16 @@ export class SoundService {
     this.playTone(880, 0.05, 'sine', 0.06);
   }
 
+  playCountdownTick(step: number): void {
+    const freq = step <= 1 ? 740 : step === 2 ? 587.33 : 493.88;
+    this.playTone(freq, 0.14, 'triangle', 0.12);
+  }
+
+  playTransition(): void {
+    this.playTone(440, 0.08, 'triangle', 0.09, 0);
+    this.playTone(659.25, 0.12, 'triangle', 0.11, 0.06);
+  }
+
   playPowerup(): void {
     this.playTone(523.25, 0.09, 'triangle', 0.12, 0);
     this.playTone(659.25, 0.09, 'triangle', 0.12, 0.07);

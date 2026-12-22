@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { GameService } from './services/game.service';
 import { ConfirmComponent } from './components/confirm/confirm.component';
+import { CountdownComponent } from './components/countdown/countdown.component';
 import { GameComponent } from './components/game/game.component';
 import { HomeComponent } from './components/home/home.component';
 import { IconComponent } from './components/icon/icon.component';
@@ -18,6 +19,7 @@ import { ToastContainerComponent } from './components/toast/toast-container.comp
     RouterOutlet,
     HomeComponent,
     LobbyComponent,
+    CountdownComponent,
     GameComponent,
     RevealComponent,
     ResultsComponent,

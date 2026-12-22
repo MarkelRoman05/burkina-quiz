@@ -3496,3 +3496,142 @@ dialog::backdrop {
 .reveal-team-card.is-mine {
   border-color: var(--team-color, var(--lemon));
 }
+
+/* ───────── Cuenta atrás 3, 2, 1 ───────── */
+.countdown-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(255, 225, 77, 0.14), transparent 52%),
+    rgba(3, 5, 26, 0.94);
+  animation: bq-fade 0.2s ease-out both;
+}
+
+.countdown-ring {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  border: 4px solid var(--lemon);
+  box-shadow:
+    0 0 0 12px rgba(255, 225, 77, 0.08),
+    0 18px 48px rgba(0, 0, 0, 0.5);
+}
+
+.countdown-number {
+  font-family: var(--display);
+  font-size: 120px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--lemon);
+  text-shadow: 0 6px 24px rgba(255, 225, 77, 0.35);
+  animation: bq-countdown-pop 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.countdown-meta {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+}
+
+@keyframes bq-countdown-pop {
+  0% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  55% {
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ───────── Transición de siguiente pregunta ───────── */
+.transition-flash {
+  position: fixed;
+  inset: 14px 12px auto;
+  z-index: 85;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  animation: bq-transition-flash 1.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.transition-flash-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--lemon);
+  color: var(--deep);
+  border: 2px solid var(--deep);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.transition-flash-card bq-icon {
+  font-size: 20px;
+}
+
+.transition-flash-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.transition-flash-text strong {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.transition-flash-text span {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+@keyframes bq-transition-flash {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.94);
+  }
+  16% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown-number,
+  .transition-flash {
+    animation-duration: 0.01ms !important;
+  }
+}
