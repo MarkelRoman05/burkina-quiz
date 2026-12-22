@@ -7,31 +7,10 @@
       @case ('countdown') { <bq-countdown /> }
       @case ('question') { <bq-game /> }
       @case ('reveal') { <bq-reveal /> }
+      @case ('transition') { <bq-transition /> }
       @case ('finished') { <bq-results /> }
     }
   </main>
-
-  @if (game.transition(); as tr) {
-    @for (id of [tr.id]; track id) {
-      <div class="transition-flash" role="status" aria-live="polite">
-        <div class="transition-flash-card">
-          <bq-icon [name]="tr.kind === 'results' ? 'trophy' : 'arrowRight'" />
-          <div class="transition-flash-text">
-            <strong>
-              @if (tr.kind === 'results') {
-                Resultados finales
-              } @else if (tr.nextNumber) {
-                Pregunta {{ tr.nextNumber }} de {{ tr.total }}
-              } @else {
-                Siguiente pregunta
-              }
-            </strong>
-            <span>{{ tr.by }} ha avanzado</span>
-          </div>
-        </div>
-      </div>
-    }
-  }
 
   @if (game.reconnecting()) {
     <div class="conn-overlay" role="status">

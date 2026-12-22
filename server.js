@@ -720,12 +720,18 @@ function ensureHost(room) {
 }
 
 const START_COUNTDOWN_MS = Number(process.env.START_COUNTDOWN_MS) >= 0 ? Number(process.env.START_COUNTDOWN_MS) : 3000;
+const NEXT_TRANSITION_MS = Number(process.env.NEXT_TRANSITION_MS) >= 0 ? Number(process.env.NEXT_TRANSITION_MS) : 1400;
 let startCountdownMs = START_COUNTDOWN_MS;
+let nextTransitionMs = NEXT_TRANSITION_MS;
 
 function clearQuestionTimer(room) {
   if (room.game && room.game.countdownTimer) {
     clearTimeout(room.game.countdownTimer);
     room.game.countdownTimer = null;
+  }
+  if (room.game && room.game.transitionTimer) {
+    clearTimeout(room.game.transitionTimer);
+    room.game.transitionTimer = null;
   }
   if (room.game && room.game.timer) {
     clearTimeout(room.game.timer);
@@ -781,6 +787,10 @@ function buildStateForPlayer(room, playerId) {
   if (room.game && room.phase === 'countdown') {
     state.countdownEndsAt = room.game.countdownEndsAt || null;
     state.countdownTotal = room.game.questions.length;
+  }
+
+  if (room.game && room.phase === 'transition') {
+    state.transition = room.game.transition || null;
   }
 
   if (room.game && (room.phase === 'question' || room.phase === 'reveal')) {
@@ -972,6 +982,8 @@ function startGame(room) {
     currentIndex: 0,
     countdownEndsAt: null,
     countdownTimer: null,
+    transition: null,
+    transitionTimer: null,
     questionStartedAt: 0,
     questionEndsAt: 0,
     revealEndsAt: null,
@@ -1124,10 +1136,43 @@ function resolveTeamAnswer(room, teamId, question) {
   };
 }
 
-function advanceAfterReveal(room) {
+function completeTransition(room) {
+  if (!room.game || room.phase !== 'transition') return;
+  clearQuestionTimer(room);
+  room.game.transition = null;
+  if (room.game.currentIndex >= room.game.questions.length - 1) {
+    room.phase = 'finished';
+    broadcastRoomState(room);
+  } else {
+    room.game.currentIndex += 1;
+    launchCurrentQuestion(room);
+  }
+}
+
+function advanceAfterReveal(room, trigger = 'auto', by = '') {
   if (!room.game || room.phase !== 'reveal') return;
   clearQuestionTimer(room);
-  if (room.game.currentIndex >= room.game.questions.length - 1) {
+  const isLast = room.game.currentIndex >= room.game.questions.length - 1;
+  if (trigger === 'host' && nextTransitionMs > 0) {
+    const now = Date.now();
+    room.phase = 'transition';
+    room.game.transition = {
+      kind: isLast ? 'results' : 'next-question',
+      by: by || 'Anfitrión',
+      nextNumber: isLast ? null : room.game.currentIndex + 2,
+      total: room.game.questions.length,
+      durationMs: nextTransitionMs,
+      endsAt: now + nextTransitionMs
+    };
+    room.game.transitionTimer = setTimeout(() => {
+      if (room.phase === 'transition' && room.game) {
+        completeTransition(room);
+      }
+    }, nextTransitionMs);
+    broadcastRoomState(room);
+    return;
+  }
+  if (isLast) {
     room.phase = 'finished';
     broadcastRoomState(room);
   } else {
@@ -1588,14 +1633,7 @@ io.on('connection', (socket) => {
     if (room.phase !== 'reveal') return cb({ error: 'Estado inválido.' });
 
     const host = room.players.get(room.hostId);
-    const isLast = room.game.currentIndex >= room.game.questions.length - 1;
-    io.to(room.code).emit('room:transition', {
-      kind: isLast ? 'results' : 'next-question',
-      by: host ? host.name : 'Anfitrión',
-      nextNumber: isLast ? null : room.game.currentIndex + 2,
-      total: room.game.questions.length
-    });
-    advanceAfterReveal(room);
+    advanceAfterReveal(room, 'host', host ? host.name : 'Anfitrión');
     cb({ ok: true });
   });
 
@@ -1695,6 +1733,10 @@ function setCountdownMsForTest(ms) {
   startCountdownMs = Math.max(0, Number(ms) || 0);
 }
 
+function setTransitionMsForTest(ms) {
+  nextTransitionMs = Math.max(0, Number(ms) || 0);
+}
+
 module.exports = {
   app,
   server,
@@ -1704,5 +1746,6 @@ module.exports = {
   initTopicStore,
   setTopicsForTest,
   setCountdownMsForTest,
+  setTransitionMsForTest,
   closePool: db.closePool
 };

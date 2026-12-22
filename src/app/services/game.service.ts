@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { io, Socket } from 'socket.io-client';
-import { DifficultyFilter, GamePhase, RoomConfig, RoomState, RoomTransition, TeamId, ToastTone } from '../models/game.models';
+import { DifficultyFilter, GamePhase, RoomConfig, RoomState, TeamId, ToastTone } from '../models/game.models';
 import { SoundService } from './sound.service';
 import { ToastService } from './toast.service';
 
@@ -28,7 +28,6 @@ export class GameService {
   readonly connected = signal<boolean>(false);
   readonly reconnectAttempt = signal<number>(0);
   readonly clockOffsetMs = signal<number>(0);
-  readonly transition = signal<RoomTransition | null>(null);
 
   readonly phase = computed<GamePhase>(() => this.room()?.phase ?? 'home');
   readonly me = computed(() => {
@@ -42,8 +41,6 @@ export class GameService {
 
   private lastPhase: GamePhase = 'home';
   private lastRoundIndex = -1;
-  private transitionSeq = 0;
-  private transitionTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     const initialCode = this.extractCodeFromLocation();
@@ -95,6 +92,8 @@ export class GameService {
           const myOutcome = me?.team === 'B' ? next.reveal.teamB : next.reveal.teamA;
           if (myOutcome?.correct) this.sound.playCorrect();
           else this.sound.playWrong();
+        } else if (next.phase === 'transition') {
+          this.sound.playTransition();
         } else if (next.phase === 'finished') {
           this.sound.playVictory();
         }
@@ -111,34 +110,10 @@ export class GameService {
       this.toast.notify(payload.text, { lead: payload.lead, tone: payload.tone ?? 'info' });
     });
 
-    this.socket.on(
-      'room:transition',
-      (payload?: { kind?: 'next-question' | 'results'; by?: string; nextNumber?: number | null; total?: number }) => {
-        if (!payload?.kind) return;
-        if (this.transitionTimer) {
-          clearTimeout(this.transitionTimer);
-          this.transitionTimer = null;
-        }
-        this.sound.playTransition();
-        this.transition.set({
-          id: ++this.transitionSeq,
-          kind: payload.kind,
-          by: payload.by || 'Anfitrión',
-          nextNumber: payload.nextNumber ?? null,
-          total: payload.total ?? 0
-        });
-        this.transitionTimer = setTimeout(() => {
-          this.transition.set(null);
-          this.transitionTimer = null;
-        }, 1250);
-      }
-    );
-
     this.socket.on('room:closed', (payload?: { reason?: string }) => {
       this.clearSession();
       this.room.set(null);
       this.reconnecting.set(false);
-      this.transition.set(null);
       this.lastPhase = 'home';
       this.lastRoundIndex = -1;
       this.toast.notify(payload?.reason || 'La sala se ha cerrado.', { tone: 'warning' });
@@ -265,7 +240,6 @@ export class GameService {
     this.clearSession();
     this.room.set(null);
     this.reconnecting.set(false);
-    this.transition.set(null);
     this.lastPhase = 'home';
     this.lastRoundIndex = -1;
     if (!window.location.hash.startsWith('#/admin')) {

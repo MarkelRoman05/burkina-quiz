@@ -11,6 +11,7 @@ import { LobbyComponent } from './components/lobby/lobby.component';
 import { ResultsComponent } from './components/results/results.component';
 import { RevealComponent } from './components/reveal/reveal.component';
 import { ToastContainerComponent } from './components/toast/toast-container.component';
+import { TransitionComponent } from './components/transition/transition.component';
 
 @Component({
   selector: 'bq-root',
@@ -22,6 +23,7 @@ import { ToastContainerComponent } from './components/toast/toast-container.comp
     CountdownComponent,
     GameComponent,
     RevealComponent,
+    TransitionComponent,
     ResultsComponent,
     ToastContainerComponent,
     ConfirmComponent,

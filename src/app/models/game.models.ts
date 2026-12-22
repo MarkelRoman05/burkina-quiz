@@ -1,5 +1,5 @@
 export type TeamId = 'A' | 'B';
-export type GamePhase = 'home' | 'lobby' | 'countdown' | 'question' | 'reveal' | 'finished';
+export type GamePhase = 'home' | 'lobby' | 'countdown' | 'question' | 'reveal' | 'transition' | 'finished';
 export type Difficulty = 'facil' | 'media' | 'dificil';
 export type DifficultyFilter = 'todas' | Difficulty;
 
@@ -177,15 +177,17 @@ export interface RoomState {
   revealEndsAt?: number | null;
   countdownEndsAt?: number | null;
   countdownTotal?: number;
+  transition?: TransitionState | null;
   summary?: GameSummary;
 }
 
-export interface RoomTransition {
-  id: number;
+export interface TransitionState {
   kind: 'next-question' | 'results';
   by: string;
   nextNumber: number | null;
   total: number;
+  durationMs: number;
+  endsAt: number;
 }
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';

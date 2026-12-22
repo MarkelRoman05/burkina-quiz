@@ -13,7 +13,7 @@ process.env.ADMIN_USER = 'testadmin';
 process.env.ADMIN_PASS = 'Sup3rS3cur3Pass!';
 process.env.NODE_ENV = 'test';
 
-const { server, setTopicsForTest, setCountdownMsForTest } = require('../server');
+const { server, setTopicsForTest, setCountdownMsForTest, setTransitionMsForTest } = require('../server');
 
 const TEST_TOPICS = [
   {
@@ -96,6 +96,7 @@ describe('Burkina Quiz — Backend, Multiplayer & Admin Security', () => {
   before(async () => {
     setTopicsForTest(TEST_TOPICS);
     setCountdownMsForTest(0);
+    setTransitionMsForTest(0);
     await new Promise((resolve) => {
       server.listen(0, '127.0.0.1', () => {
         const { port } = server.address();
@@ -611,11 +612,12 @@ describe('Burkina Quiz — Backend, Multiplayer & Admin Security', () => {
     }
   });
 
-  it('emite fase countdown antes de empezar y room:transition al avanzar de pregunta', async () => {
+  it('emite fase countdown antes de empezar y fase transition pausada al avanzar de pregunta', async () => {
     const p1 = await connectClient();
     const p2 = await connectClient();
     try {
       setCountdownMsForTest(180);
+      setTransitionMsForTest(180);
       const created = await emitAck(p1, 'room:create', { name: 'Sofía' });
       const code = created.code;
       await emitAck(p2, 'room:join', { code, name: 'Nico' });
@@ -634,33 +636,29 @@ describe('Burkina Quiz — Backend, Multiplayer & Admin Security', () => {
       const qState = await qP;
       assert.equal(qState.round.index, 0);
 
-      // Resolver pregunta 1 y comprobar evento room:transition al pulsar game:next
+      // Resolver pregunta 1 y comprobar fase transition al pulsar game:next
       const revP = waitForState(p2, (s) => s.phase === 'reveal');
       await emitAck(p1, 'game:answer', { optionIndex: 0 });
       await emitAck(p2, 'game:answer', { optionIndex: 1 });
       await revP;
 
-      const trPromise = new Promise((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error('Timeout esperando room:transition')), 2000);
-        p2.once('room:transition', (payload) => {
-          clearTimeout(t);
-          resolve(payload);
-        });
-      });
-
+      const trP = waitForState(p2, (s) => s.phase === 'transition');
       const nextQ2P = waitForState(p2, (s) => s.phase === 'question' && s.round.index === 1);
       const nextRes = await emitAck(p1, 'game:next', {});
       assert.equal(nextRes.ok, true);
 
-      const tr = await trPromise;
-      assert.equal(tr.kind, 'next-question');
-      assert.equal(tr.by, 'Sofía');
-      assert.equal(tr.nextNumber, 2);
-      assert.equal(tr.total, 2);
+      const trState = await trP;
+      assert.equal(trState.round, undefined);
+      assert.equal(trState.transition.kind, 'next-question');
+      assert.equal(trState.transition.by, 'Sofía');
+      assert.equal(trState.transition.nextNumber, 2);
+      assert.equal(trState.transition.total, 2);
+      assert.equal(trState.transition.durationMs, 180);
 
       await nextQ2P;
     } finally {
       setCountdownMsForTest(0);
+      setTransitionMsForTest(0);
       p1.disconnect();
       p2.disconnect();
     }
