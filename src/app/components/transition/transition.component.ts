@@ -14,7 +14,7 @@ import { IconComponent } from '../icon/icon.component';
             @if (tr.kind === 'results') {
               Fin de la partida
             } @else {
-              Siguiente ronda
+              Siguiente pregunta
             }
           </span>
 
@@ -34,7 +34,7 @@ import { IconComponent } from '../icon/icon.component';
 
           <p class="transition-meta">
             @if (tr.kind === 'results') {
-              {{ tr.by }} muestra la clasificación final…
+              Mostrando la clasificación final…
             } @else {
               {{ tr.by }} ha pasado a la siguiente…
             }
